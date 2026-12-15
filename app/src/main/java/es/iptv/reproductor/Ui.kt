@@ -1,0 +1,206 @@
+package es.iptv.reproductor
+
+import android.app.Activity
+import android.content.Context
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import coil.load
+
+fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+object Ui {
+    /** Logo o cartel por enlace; si no hay o falla, las iniciales del nombre. */
+    fun logo(img: ImageView, inicial: TextView, url: String, nombre: String, cartel: Boolean = false) {
+        inicial.text = if (cartel) nombre else nombre.split(" ", ".", "-").filter { it.isNotBlank() }.take(2)
+            .joinToString("") { it.take(1).uppercase() }
+        if (url.isBlank() || !url.startsWith("http")) {
+            img.setImageDrawable(null)
+            inicial.visibility = View.VISIBLE
+            return
+        }
+        inicial.visibility = View.GONE
+        img.load(url) {
+            crossfade(true)
+            listener(onError = { _, _ -> inicial.visibility = View.VISIBLE })
+        }
+    }
+
+    /** Agranda un poco lo que tiene el foco del mando. */
+    fun zoomAlFoco(v: View, escala: Float = 1.05f) {
+        v.setOnFocusChangeListener { x, foco ->
+            x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f).setDuration(120).start()
+        }
+    }
+
+    fun esTactil(c: Context) = c.packageManager.hasSystemFeature("android.hardware.touchscreen")
+}
+
+object Carga {
+    /** Usa la copia guardada o descarga la sección; después llama a [despues]. */
+    fun asegurar(a: Activity, l: Lista, sec: String, despues: () -> Unit) {
+        if (Datos.cargar(a, l.id, sec)) despues() else Dialogos.descargar(a, l, sec, despues)
+    }
+}
+
+/** Fila horizontal de grupos ("chips"). */
+class ChipAdapter(private val alElegir: (Grupo) -> Unit) : RecyclerView.Adapter<ChipAdapter.VH>() {
+    var grupos: List<Grupo> = emptyList()
+        private set
+    var elegido = "*"
+        private set
+
+    init { setHasStableIds(true) }
+
+    fun mostrar(g: List<Grupo>, sel: String) {
+        grupos = g
+        elegido = sel
+        notifyDataSetChanged()
+    }
+
+    class VH(val t: TextView) : RecyclerView.ViewHolder(t)
+
+    override fun getItemId(position: Int) = position.toLong()
+    override fun getItemCount() = grupos.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_chip, parent, false) as TextView)
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val g = grupos[position]
+        h.t.text = g.nombre
+        h.t.isSelected = g.id == elegido
+        h.t.setOnClickListener {
+            val p = h.bindingAdapterPosition
+            if (p == RecyclerView.NO_POSITION) return@setOnClickListener
+            elegido = grupos[p].id
+            notifyDataSetChanged()
+            alElegir(grupos[p])
+        }
+    }
+}
+
+/** Canales con logo, número, programa actual con su progreso y el siguiente. */
+class CanalAdapter(
+    private val act: Activity,
+    private val lista: Lista,
+    private val compacto: Boolean,
+    private val alPulsar: (Int) -> Unit,
+    private val alMantener: ((Int) -> Unit)? = null,
+) : RecyclerView.Adapter<CanalAdapter.VH>() {
+
+    var items: List<Item> = emptyList()
+        private set
+    var marcado = -1
+    private val pedidos = HashSet<String>()
+    private val ancho = act.resources.configuration.screenWidthDp >= 600
+
+    fun mostrar(l: List<Item>) {
+        items = l
+        notifyDataSetChanged()
+    }
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val zona: View = v.findViewById(R.id.zona)
+        val logo: ImageView = v.findViewById(R.id.logo)
+        val inicial: TextView = v.findViewById(R.id.inicial)
+        val num: TextView = v.findViewById(R.id.num)
+        val nombre: TextView = v.findViewById(R.id.nombre)
+        val ahora: TextView = v.findViewById(R.id.ahora)
+        val barra: ProgressBar = v.findViewById(R.id.barra)
+        val bloqueSig: View = v.findViewById(R.id.bloque_sig)
+        val siguiente: TextView = v.findViewById(R.id.siguiente)
+    }
+
+    override fun getItemCount() = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_canal, parent, false))
+        h.bloqueSig.visibility = if (ancho && !compacto) View.VISIBLE else View.GONE
+        if (compacto) h.ahora.maxLines = 1
+        return h
+    }
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val it = items[position]
+        h.num.text = (position + 1).toString()
+        h.nombre.text = it.nombre
+        Ui.logo(h.logo, h.inicial, it.logo, it.nombre)
+        h.zona.isSelected = position == marcado
+        val ps = Guia.rapida(lista, it)
+        if (ps == null) {
+            h.ahora.text = "Cargando programación…"
+            h.barra.visibility = View.INVISIBLE
+            h.siguiente.text = ""
+            pedir(it)
+        } else {
+            val a = Guia.actual(ps)
+            val s = Guia.siguiente(ps)
+            h.ahora.text = a?.titulo ?: if (Guia.disponible(lista)) "Sin información de programación" else ""
+            h.ahora.setTextColor(act.getColor(if (a != null) R.color.texto else R.color.suave))
+            h.barra.visibility = if (a != null) View.VISIBLE else View.INVISIBLE
+            h.barra.progress = if (a != null) Guia.progreso(a) else 0
+            h.siguiente.text = if (s != null) Guia.hora(s.inicio) + "  " + s.titulo else "—"
+        }
+        h.zona.setOnClickListener {
+            val p = h.bindingAdapterPosition
+            if (p != RecyclerView.NO_POSITION) alPulsar(p)
+        }
+        h.zona.setOnLongClickListener {
+            val p = h.bindingAdapterPosition
+            if (p != RecyclerView.NO_POSITION && alMantener != null) { alMantener.invoke(p); true } else false
+        }
+    }
+
+    private fun pedir(it: Item) {
+        if (!Guia.disponible(lista) || !pedidos.add(it.id)) return
+        Guia.hilos.execute {
+            Guia.de(act, lista, it)
+            act.runOnUiThread {
+                if (act.isDestroyed) return@runOnUiThread
+                val i = items.indexOf(it)
+                if (i >= 0) notifyItemChanged(i)
+            }
+        }
+    }
+}
+
+/** Carteles de películas o series. */
+class PosterAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapter<PosterAdapter.VH>() {
+    var items: List<Item> = emptyList()
+        private set
+
+    fun mostrar(l: List<Item>) {
+        items = l
+        notifyDataSetChanged()
+    }
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val zona: View = v.findViewById(R.id.zona)
+        val logo: ImageView = v.findViewById(R.id.logo)
+        val inicial: TextView = v.findViewById(R.id.inicial)
+        val titulo: TextView = v.findViewById(R.id.titulo)
+    }
+
+    override fun getItemCount() = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_poster, parent, false))
+        Ui.zoomAlFoco(h.zona, 1.07f)
+        return h
+    }
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val it = items[position]
+        h.titulo.text = it.nombre
+        Ui.logo(h.logo, h.inicial, it.logo, it.nombre, cartel = true)
+        h.zona.setOnClickListener {
+            val p = h.bindingAdapterPosition
+            if (p != RecyclerView.NO_POSITION) alPulsar(items[p])
+        }
+    }
+}

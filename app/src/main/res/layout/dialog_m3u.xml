@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <EditText
+            android:id="@+id/e_nombre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Nombre"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/e_url"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Enlace de la lista (http…m3u o m3u8)"
+            android:inputType="textUri" />
+
+        <EditText
+            android:id="@+id/e_epg"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Enlace de la guía EPG (opcional, .xml o .xml.gz)"
+            android:inputType="textUri" />
+    </LinearLayout>
+</ScrollView>

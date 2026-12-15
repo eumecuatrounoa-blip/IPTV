@@ -1,0 +1,189 @@
+package es.iptv.reproductor
+
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class Contenido(val grupos: List<Grupo>, val items: List<Item>, val epg: String? = null)
+
+data class Temporada(val numero: String, val episodios: List<Item>)
+
+data class FichaSerie(val sinopsis: String, val portada: String, val datos: String, val temporadas: List<Temporada>)
+
+/** Descarga de listas: servidores Xtream Codes (player_api.php) y listas M3U. */
+object Fuente {
+    const val AGENTE = "ReproductorIPTV/1.0"
+
+    fun base(l: Lista): String {
+        val s = l.servidor.trim().trimEnd('/')
+        return if (s.startsWith("http://", true) || s.startsWith("https://", true)) s else "http://$s"
+    }
+
+    fun api(l: Lista, accion: String?, extra: String = ""): String =
+        base(l) + "/player_api.php?username=" + Uri.encode(l.usuario) + "&password=" + Uri.encode(l.clave) +
+            (if (accion != null) "&action=$accion" else "") + extra
+
+    private fun ruta(l: Lista, tipo: String) = base(l) + "/" + tipo + "/" + Uri.encode(l.usuario) + "/" + Uri.encode(l.clave) + "/"
+
+    /** Dirección para reproducir un elemento. sec: "tv", "pelis" o "episodio". */
+    fun url(l: Lista, sec: String, it: Item): String = when {
+        l.tipo == "m3u" -> it.url
+        sec == "pelis" -> ruta(l, "movie") + it.id + "." + it.ext.ifEmpty { "mp4" }
+        sec == "episodio" -> ruta(l, "series") + it.id + "." + it.ext.ifEmpty { "mp4" }
+        else -> ruta(l, "live") + it.id + "." + l.formato
+    }
+
+    fun leerBytes(direccion: String): ByteArray {
+        var url = direccion
+        repeat(6) {
+            val con = URL(url).openConnection() as HttpURLConnection
+            con.connectTimeout = 20000
+            con.readTimeout = 90000
+            con.instanceFollowRedirects = false
+            con.setRequestProperty("User-Agent", AGENTE)
+            val codigo = con.responseCode
+            if (codigo in 300..399) {
+                val destino = con.getHeaderField("Location") ?: throw Exception("Redirección sin destino")
+                url = URL(URL(url), destino).toString()
+                con.disconnect()
+            } else {
+                if (codigo != 200) {
+                    con.disconnect()
+                    throw Exception("El servidor respondió con el código $codigo")
+                }
+                return con.inputStream.use { it.readBytes() }
+            }
+        }
+        throw Exception("Demasiadas redirecciones")
+    }
+
+    fun leer(direccion: String): String = String(leerBytes(direccion), Charsets.UTF_8)
+
+    private fun arreglo(texto: String): JSONArray {
+        val t = texto.trim()
+        return if (t.startsWith("[")) JSONArray(t) else JSONArray()
+    }
+
+    fun descargar(l: Lista, sec: String): Contenido =
+        if (l.tipo == "m3u") m3u(l) else xtream(l, sec)
+
+    private fun comprobarCuenta(l: Lista) {
+        val info = try {
+            JSONObject(leer(api(l, null)))
+        } catch (e: org.json.JSONException) {
+            throw Exception("El servidor no parece un servidor Xtream")
+        }
+        val usuario = info.optJSONObject("user_info")
+        if (usuario == null || usuario.optInt("auth", 0) != 1) throw Exception("Usuario o contraseña incorrectos")
+        if (usuario.optString("status").equals("Expired", true)) throw Exception("La suscripción ha caducado")
+    }
+
+    private fun xtream(l: Lista, sec: String): Contenido {
+        comprobarCuenta(l)
+        val (accionGrupos, accionItems) = when (sec) {
+            "pelis" -> "get_vod_categories" to "get_vod_streams"
+            "series" -> "get_series_categories" to "get_series"
+            else -> "get_live_categories" to "get_live_streams"
+        }
+        val cats = arreglo(leer(api(l, accionGrupos)))
+        val grupos = mutableListOf<Grupo>()
+        for (i in 0 until cats.length()) {
+            val o = cats.getJSONObject(i)
+            grupos.add(Grupo(o.optString("category_id"), o.optString("category_name", "Sin nombre")))
+        }
+        val ids = grupos.map { it.id }.toHashSet()
+
+        val lista = arreglo(leer(api(l, accionItems)))
+        val items = ArrayList<Item>(lista.length())
+        var sinGrupo = false
+        for (i in 0 until lista.length()) {
+            val o = lista.getJSONObject(i)
+            var g = if (o.isNull("category_id")) "" else o.optString("category_id")
+            if (g !in ids) { g = ""; sinGrupo = true }
+            val id = if (sec == "series") o.optString("series_id") else o.optString("stream_id")
+            val ext = if (sec == "pelis") o.optString("container_extension", "mp4") else ""
+            val epg = if (sec == "tv" && !o.isNull("epg_channel_id")) o.optString("epg_channel_id") else ""
+            val logo = if (sec == "series") o.optString("cover") else o.optString("stream_icon")
+            items.add(Item(id, o.optString("name", "Sin título"), g, epg = epg, ext = ext, logo = if (logo == "null") "" else logo))
+        }
+        if (sinGrupo) grupos.add(Grupo("", "Sin grupo"))
+        return Contenido(grupos, items)
+    }
+
+    /** Temporadas y episodios de una serie Xtream, con su sinopsis. */
+    fun serie(l: Lista, serieId: String): FichaSerie {
+        val o = JSONObject(leer(api(l, "get_series_info", "&series_id=$serieId")))
+        val info = o.optJSONObject("info")
+        val sinopsis = info?.optString("plot").orEmpty().let { if (it == "null") "" else it }
+        val portada = info?.optString("cover").orEmpty().let { if (it == "null") "" else it }
+        val datos = listOf(info?.optString("releaseDate").orEmpty().take(4), info?.optString("genre").orEmpty(), info?.optString("rating").orEmpty().let { if (it.isNotBlank() && it != "0") "★ $it" else "" })
+            .filter { it.isNotBlank() && it != "null" }.joinToString("  ·  ")
+        val temporadas = mutableListOf<Temporada>()
+        fun leerEpisodios(numero: String, arr: JSONArray) {
+            val eps = ArrayList<Item>()
+            for (i in 0 until arr.length()) {
+                val e = arr.optJSONObject(i) ?: continue
+                val n = e.optString("episode_num", (i + 1).toString())
+                val t = e.optString("title", "Episodio $n")
+                eps.add(Item(e.optString("id"), "T$numero · E$n  $t", numero, ext = e.optString("container_extension", "mp4")))
+            }
+            if (eps.isNotEmpty()) temporadas.add(Temporada(numero, eps))
+        }
+        when (val eps = o.opt("episodes")) {
+            is JSONObject -> eps.keys().asSequence().toList()
+                .sortedBy { it.toIntOrNull() ?: Int.MAX_VALUE }
+                .forEach { k -> eps.optJSONArray(k)?.let { leerEpisodios(k, it) } }
+            is JSONArray -> for (i in 0 until eps.length()) {
+                val arr = eps.optJSONArray(i) ?: continue
+                val num = arr.optJSONObject(0)?.optString("season", (i + 1).toString()) ?: (i + 1).toString()
+                leerEpisodios(num, arr)
+            }
+        }
+        return FichaSerie(sinopsis, portada, datos, temporadas)
+    }
+
+    private fun atributo(linea: String, clave: String): String? =
+        Regex("$clave=\"([^\"]*)\"", RegexOption.IGNORE_CASE).find(linea)?.groupValues?.get(1)
+
+    /** Lista M3U: #EXTINF con group-title, tvg-id y el enlace en la línea siguiente. */
+    private fun m3u(l: Lista): Contenido {
+        val texto = leer(l.url.trim())
+        if (!texto.trimStart().startsWith("#EXTM3U")) throw Exception("El enlace no es una lista M3U")
+        val grupos = LinkedHashMap<String, Grupo>()
+        val items = ArrayList<Item>()
+        val usados = HashMap<String, Int>()
+        var epg: String? = null
+        var nombre: String? = null
+        var grupo = ""
+        var tvgId = ""
+        var logo = ""
+        var extgrp: String? = null
+        for (bruta in texto.lineSequence()) {
+            val linea = bruta.trim()
+            when {
+                linea.startsWith("#EXTM3U") -> epg = atributo(linea, "url-tvg") ?: atributo(linea, "x-tvg-url")
+                linea.startsWith("#EXTINF") -> {
+                    val coma = linea.indexOf(',', maxOf(linea.lastIndexOf('"'), 0))
+                    nombre = if (coma >= 0) linea.substring(coma + 1).trim() else "Canal"
+                    grupo = atributo(linea, "group-title") ?: ""
+                    tvgId = atributo(linea, "tvg-id") ?: ""
+                    logo = atributo(linea, "tvg-logo") ?: ""
+                }
+                linea.startsWith("#EXTGRP:") -> extgrp = linea.substringAfter(':').trim()
+                linea.isNotEmpty() && !linea.startsWith("#") && nombre != null -> {
+                    val g = grupo.ifEmpty { extgrp ?: "" }
+                    if (g !in grupos) grupos[g] = Grupo(g, g.ifEmpty { "Sin grupo" })
+                    val base = "$g|$nombre"
+                    val n = (usados[base] ?: 0) + 1
+                    usados[base] = n
+                    items.add(Item(if (n == 1) base else "$base#$n", nombre ?: "Canal", g, url = linea, epg = tvgId, logo = logo))
+                    nombre = null
+                }
+            }
+        }
+        if (items.isEmpty()) throw Exception("La lista no tiene canales")
+        return Contenido(grupos.values.toList(), items, epg)
+    }
+}

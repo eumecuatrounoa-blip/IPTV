@@ -1,0 +1,202 @@
+package es.iptv.reproductor
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+
+/**
+ * Una lista: cuenta Xtream (servidor, usuario, clave) o lista M3U (url y guía EPG opcional).
+ * tipo: "xtream" o "m3u".
+ */
+data class Lista(
+    val id: String,
+    val nombre: String,
+    val tipo: String = "xtream",
+    val servidor: String = "",
+    val usuario: String = "",
+    val clave: String = "",
+    val formato: String = "ts",
+    val url: String = "",
+    val epg: String = "",
+)
+
+data class Grupo(val id: String, val nombre: String)
+
+/** Un canal, película, serie o episodio. url: enlace directo (M3U). epg: id de la guía. ext: extensión (VOD). */
+data class Item(
+    val id: String,
+    val nombre: String,
+    val grupoId: String,
+    val url: String = "",
+    val epg: String = "",
+    val ext: String = "",
+    val logo: String = "",
+)
+
+/** Secciones: "tv", "pelis", "series". Para reproducir episodios se usa "episodio". */
+object Secciones {
+    fun titulo(sec: String) = when (sec) { "pelis" -> "Películas"; "series" -> "Series"; else -> "TV en directo" }
+    fun todos(sec: String) = when (sec) { "pelis" -> "Todas las películas"; "series" -> "Todas las series"; else -> "Todos los canales" }
+    fun unidades(sec: String, n: Int) = "$n " + when (sec) {
+        "pelis" -> if (n == 1) "película" else "películas"
+        "series" -> if (n == 1) "serie" else "series"
+        else -> if (n == 1) "canal" else "canales"
+    }
+}
+
+/** Listas guardadas y lo que está oculto, en las preferencias del dispositivo. */
+object Almacen {
+    const val TDT_LISTA = "https://www.tdtchannels.com/lists/tv.m3u8"
+    const val TDT_GUIA = "https://www.tdtchannels.com/epg/TV.xml.gz"
+
+    /** Sube cada vez que cambia lo oculto o se descarga algo: las pantallas saben si deben repintarse. */
+    @Volatile var version = 0
+
+    private fun p(c: Context) = c.getSharedPreferences("iptv", Context.MODE_PRIVATE)
+
+    fun listas(c: Context): MutableList<Lista> {
+        val a = JSONArray(p(c).getString("listas", "[]") ?: "[]")
+        return (0 until a.length()).map {
+            val o = a.getJSONObject(it)
+            Lista(
+                o.getString("id"), o.optString("nombre"), o.optString("tipo", "xtream"),
+                o.optString("servidor"), o.optString("usuario"), o.optString("clave"),
+                o.optString("formato", "ts"), o.optString("url"), o.optString("epg"),
+            )
+        }.toMutableList()
+    }
+
+    fun lista(c: Context, id: String?): Lista? = listas(c).find { it.id == id }
+
+    private fun guardarListas(c: Context, ls: List<Lista>) {
+        val a = JSONArray()
+        ls.forEach {
+            a.put(
+                JSONObject().put("id", it.id).put("nombre", it.nombre).put("tipo", it.tipo)
+                    .put("servidor", it.servidor).put("usuario", it.usuario).put("clave", it.clave)
+                    .put("formato", it.formato).put("url", it.url).put("epg", it.epg)
+            )
+        }
+        p(c).edit().putString("listas", a.toString()).apply()
+    }
+
+    fun guardarLista(c: Context, l: Lista) {
+        val ls = listas(c)
+        val i = ls.indexOfFirst { it.id == l.id }
+        if (i >= 0) ls[i] = l else ls.add(l)
+        guardarListas(c, ls)
+    }
+
+    fun borrarLista(c: Context, id: String) {
+        guardarListas(c, listas(c).filter { it.id != id })
+        val e = p(c).edit()
+        p(c).all.keys.filter { it.startsWith("og_${id}_") || it.startsWith("oc_${id}_") }.forEach { e.remove(it) }
+        e.apply()
+        Datos.borrarCache(c, id)
+    }
+
+    /** que: "g" grupos, "c" elementos. */
+    fun ocultos(c: Context, id: String, sec: String, que: String): MutableSet<String> =
+        HashSet(p(c).getStringSet("o${que}_${id}_$sec", emptySet()) ?: emptySet())
+
+    fun guardarOcultos(c: Context, id: String, sec: String, que: String, s: Set<String>) {
+        p(c).edit().putStringSet("o${que}_${id}_$sec", HashSet(s)).apply()
+        version++
+    }
+}
+
+/** Grupos y elementos de la lista abierta, por sección, con copia en archivo. */
+object Datos {
+    var listaId: String? = null
+    private val grupos = HashMap<String, List<Grupo>>()
+    private val items = HashMap<String, List<Item>>()
+    var reproduccion: List<Item> = emptyList()
+
+    fun grupos(sec: String): List<Grupo> = grupos[sec] ?: emptyList()
+    fun items(sec: String): List<Item> = items[sec] ?: emptyList()
+    fun tiene(id: String, sec: String) = listaId == id && items.containsKey(sec)
+
+    private fun archivo(c: Context, id: String, sec: String) = File(c.filesDir, "cache_${id}_$sec.json")
+
+    private fun cambiarA(id: String) {
+        if (listaId != id) {
+            listaId = id
+            grupos.clear()
+            items.clear()
+        }
+    }
+
+    @Synchronized
+    fun cargar(c: Context, id: String, sec: String): Boolean {
+        cambiarA(id)
+        if (items.containsKey(sec)) return true
+        val f = archivo(c, id, sec)
+        if (!f.exists()) return false
+        return try {
+            val o = JSONObject(f.readText())
+            val g = o.getJSONArray("grupos")
+            val k = o.getJSONArray("items")
+            grupos[sec] = (0 until g.length()).map { val x = g.getJSONObject(it); Grupo(x.getString("id"), x.getString("n")) }
+            items[sec] = (0 until k.length()).map {
+                val x = k.getJSONObject(it)
+                Item(x.getString("id"), x.getString("n"), x.getString("g"), x.optString("u"), x.optString("e"), x.optString("x"), x.optString("l"))
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    @Synchronized
+    fun guardar(c: Context, id: String, sec: String, g: List<Grupo>, k: List<Item>) {
+        cambiarA(id)
+        val o = JSONObject()
+        o.put("grupos", JSONArray().apply { g.forEach { put(JSONObject().put("id", it.id).put("n", it.nombre)) } })
+        o.put("items", JSONArray().apply {
+            k.forEach {
+                val x = JSONObject().put("id", it.id).put("n", it.nombre).put("g", it.grupoId)
+                if (it.url.isNotEmpty()) x.put("u", it.url)
+                if (it.epg.isNotEmpty()) x.put("e", it.epg)
+                if (it.ext.isNotEmpty()) x.put("x", it.ext)
+                if (it.logo.isNotEmpty()) x.put("l", it.logo)
+                put(x)
+            }
+        })
+        archivo(c, id, sec).writeText(o.toString())
+        grupos[sec] = g
+        items[sec] = k
+        Almacen.version++
+    }
+
+    @Synchronized
+    fun borrarCache(c: Context, id: String) {
+        c.filesDir.listFiles()?.filter { it.name.startsWith("cache_${id}_") }?.forEach { it.delete() }
+        if (listaId == id) {
+            grupos.clear()
+            items.clear()
+        }
+        Guia.olvidar(c, id)
+    }
+
+    /** Grupos que no están ocultos. */
+    fun gruposVisibles(c: Context, listaId: String, sec: String): List<Grupo> {
+        val og = Almacen.ocultos(c, listaId, sec, "g")
+        return grupos(sec).filter { it.id !in og }
+    }
+
+    /** Elementos visibles (ni ellos ni su grupo están ocultos). grupoId null o "*": todos. */
+    fun visibles(c: Context, listaId: String, sec: String, grupoId: String? = null): List<Item> {
+        val og = Almacen.ocultos(c, listaId, sec, "g")
+        val oc = Almacen.ocultos(c, listaId, sec, "c")
+        return items(sec).filter {
+            it.id !in oc && it.grupoId !in og && (grupoId == null || grupoId == "*" || it.grupoId == grupoId)
+        }
+    }
+
+    /** Para buscar sin importar mayúsculas ni tildes. */
+    fun normalizar(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "").trim()
+}
