@@ -16,27 +16,6 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Orden de los canales: los "fijados" van primero; al principio, las cadenas generalistas. */
 object Orden {
-    /**
-     * Orden de los diales de Movistar Plus+: 1 La 1, 2 La 2, 3 Antena 3, 4 Cuatro, 5 Telecinco, 6 laSexta,
-     * 7 Movistar Plus+, 8 Vamos, 9 la autonómica (7 Región de Murcia) y, después, 24 Horas.
-     * Primero se busca el nombre exacto.
-     */
-    private val PRINCIPALES = listOf(
-        listOf("la 1", "la1", "tve 1", "tve1", "tve la 1", "tve"),
-        listOf("la 2", "la2", "tve 2", "tve2", "tve la 2"),
-        listOf("antena 3", "antena3"),
-        listOf("cuatro"),
-        listOf("telecinco", "tele 5", "tele5"),
-        listOf("la sexta", "lasexta", "sexta"),
-        // Dial 7: Movistar Plus+ (antes #0)
-        listOf("movistar plus", "movistar", "movistarplus", "m plus", "0", "movistar plus 0", "movistar 0", "m 0"),
-        // Dial 8: Vamos por M+
-        listOf("vamos", "m vamos", "vamos por m", "movistar vamos", "movistar plus vamos"),
-        // Dial 9: autonómica. 7 Región de Murcia ("7RM", "La 7", "7TV Región de Murcia"…)
-        listOf("7rm", "7 rm", "la 7", "la7", "7tv", "7", "7 region de murcia", "7tv region de murcia", "la 7 region de murcia", "7 murcia"),
-        // Canal 24 Horas de TVE
-        listOf("24h", "24 h", "24 horas", "canal 24 horas", "canal 24h", "tve 24h", "tve 24 horas", "24h tve", "la 24h"),
-    )
     private val ETIQUETAS = setOf(
         "es", "esp", "spain", "espana", "hd", "fhd", "uhd", "sd", "4k", "8k", "hevc", "h265", "h264",
         "1080", "1080p", "720", "720p", "50fps", "60fps", "fps", "backup", "bk", "ott", "vip", "live", "tv",
@@ -63,22 +42,41 @@ object Orden {
         return r
     }
 
-    /** Todas las versiones de cada generalista (La 1, La 2…), cada grupo ordenado de más a menos estable. */
+    /**
+     * Todas las versiones de cada canal de los diales de Movistar Plus+ (ver Diales), en el orden de los diales;
+     * cada grupo, de más a menos estable. Primero se buscan los nombres exactos y, para los diales que no
+     * aparezcan así, los que empiezan por ese nombre ("la 1 catalunya"), sin confundir "liga 2" con "liga".
+     */
     fun candidatas(items: List<Item>): List<List<Item>> {
         val limpios = items.map { it to limpiar(it.nombre) }
-        return PRINCIPALES.mapNotNull { alias ->
-            var hallados = limpios.filter { (_, n) -> n in alias }
-            if (hallados.isEmpty()) {
-                hallados = limpios.filter { (_, n) -> alias.filter { it.length > 4 }.any { n.startsWith("$it ") } }
-            }
-            hallados.map { it.first }.sortedBy { rango(it.nombre) }.takeIf { it.isNotEmpty() }
+        val porNombre = limpios.groupBy({ it.second }, { it.first })
+        val asignados = HashSet<String>()
+        val res = List(Diales.LISTA.size) { mutableListOf<Item>() }
+        Diales.ALIAS.forEachIndexed { i, alias ->
+            alias.forEach { a -> porNombre[a]?.forEach { if (asignados.add(it.id)) res[i].add(it) } }
         }
+        Diales.ALIAS.forEachIndexed { i, alias ->
+            if (res[i].isNotEmpty()) return@forEachIndexed
+            val largos = alias.filter { it.length > 4 }
+            limpios.forEach { (it, n) ->
+                if (it.id in asignados) return@forEach
+                val vale = largos.any { a -> n.startsWith("$a ") && !n.removePrefix("$a ").trim().take(1).all { c -> c.isDigit() } }
+                if (vale) { asignados.add(it.id); res[i].add(it) }
+            }
+        }
+        return res.map { l -> l.sortedBy { rango(it.nombre) } }.filter { it.isNotEmpty() }
     }
 
-    /** Una versión de cada generalista, en su orden. */
+    /** Cuántos de los primeros grupos se prueban por la red al elegir la versión más estable (diales 1 a 9). */
+    fun cuantosProbar(grupos: List<List<Item>>, items: List<Item>): Int {
+        val primeros = Diales.ALIAS.take(9).flatten().toSet()
+        return grupos.takeWhile { g -> g.any { limpiar(it.nombre) in primeros } }.size.coerceAtLeast(0)
+    }
+
+    /** Una versión de cada canal de los diales, en su orden. */
     fun principales(items: List<Item>): List<String> = candidatas(items).map { it.first().id }
 
-    /** Las demás versiones de las generalistas, que se ocultan para no repetir cadenas. */
+    /** Las demás versiones de esos canales, que se ocultan para no repetir cadenas. */
     fun duplicadas(items: List<Item>): List<String> = candidatas(items).flatMap { g -> g.drop(1).map { it.id } }
 
     /** Menú del canal (pulsación larga): guía, fijar arriba, subir, bajar u ocultar. */
@@ -204,16 +202,17 @@ object Comprobador {
     fun elegirEstables(a: Activity, l: Lista, alAcabar: () -> Unit) {
         val grupos = Orden.candidatas(Datos.items("tv"))
         if (grupos.isEmpty()) {
-            Dialogos.error(a, "Generalistas", "No he encontrado las generalistas (La 1, La 2, Antena 3, Cuatro, Telecinco, laSexta, Movistar Plus+, Vamos, 7RM, 24 Horas) por su nombre en esta lista. Puedes fijar cualquier canal manteniéndolo pulsado.")
+            Dialogos.error(a, "Generalistas", "No he encontrado en esta lista ningún canal de los diales de Movistar Plus+ por su nombre. Puedes fijar cualquier canal manteniéndolo pulsado.")
             return
         }
-        val pruebas = grupos.sumOf { if (it.size > 1) it.size else 0 }
+        val pruebas = grupos.take(Orden.cuantosProbar(grupos, Datos.items("tv"))).sumOf { if (it.size > 1) it.size else 0 }
         val espera = Dialogos.progreso(a, "Buscando la versión más estable de cada cadena…")
         val principal = Handler(Looper.getMainLooper())
         Thread {
             var hechas = 0
-            val elegidos = grupos.map { cands ->
-                if (cands.size == 1) return@map cands[0]
+            val aProbar = Orden.cuantosProbar(grupos, Datos.items("tv"))
+            val elegidos = grupos.mapIndexed { gi, cands ->
+                if (cands.size == 1 || gi >= aProbar) return@mapIndexed cands[0]
                 // De las versiones que emiten, la de mejor calidad estable (HD antes que SD, FHD o 4K);
                 // a igualdad, la que responde más rápido.
                 val buenas = ArrayList<Pair<Item, Long>>()
@@ -238,8 +237,8 @@ object Comprobador {
                 oc.removeAll(elegidos.map { it.id }.toSet())
                 Almacen.guardarOcultos(a, l.id, "tv", "c", oc)
                 alAcabar()
-                Dialogos.error(a, "Generalistas listas", "Van primero, una versión de cada una ($pruebas versiones probadas):\n\n" +
-                    elegidos.joinToString("\n") { "• " + it.nombre } +
+                Dialogos.error(a, "Canales ordenados", "Orden de los diales de Movistar Plus+, una versión de cada canal ($pruebas versiones probadas en los primeros diales). Los primeros:\n\n" +
+                    elegidos.take(12).joinToString("\n") { "• " + it.nombre } +
                     "\n\nLas otras versiones quedan ocultas (puedes mostrarlas en Ajustes → Ocultar grupos y canales).")
             }
         }.start()

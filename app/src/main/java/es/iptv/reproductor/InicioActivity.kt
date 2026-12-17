@@ -103,12 +103,12 @@ class InicioActivity : AppCompatActivity() {
             "Comprobar qué canales funcionan" to { Carga.asegurar(this, lista, "tv") { Comprobador.comprobarTodos(this, lista) { repintar() } } },
             "Ocultar lo que no está en castellano" to { conTodo { Idioma.ocultarNoCastellano(this, lista) { repintar() } } },
             "Ocultar grupos y canales" to { organizar() },
-            "Generalistas: elegir la versión más estable" to { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } },
+            "Ordenar canales como Movistar Plus+" to { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } },
             "Actualizar la lista" to { Datos.borrarCache(this, lista.id); repintar() },
             "Gestionar listas" to { startActivity(Intent(this, MainActivity::class.java).putExtra("gestionar", true)) },
             "Buscar actualizaciones de la app" to { Actualizador.comprobar(this, avisarSiNoHay = true) },
         )
-        AlertDialog.Builder(this).setTitle("Ajustes · " + lista.nombre)
+        AlertDialog.Builder(this).setTitle("Ajustes · " + lista.nombre + " · v1." + BuildConfig.VERSION_CODE)
             .setItems(opciones.map { it.first }.toTypedArray()) { _, i -> opciones[i].second() }
             .show()
     }
