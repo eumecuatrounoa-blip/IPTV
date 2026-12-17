@@ -39,11 +39,12 @@ class VodFragment : Fragment() {
         sec = arguments?.getString("sec") ?: "pelis"
         v.findViewById<TextView>(R.id.titulo).text = Secciones.titulo(sec)
         vacio = v.findViewById(R.id.vacio)
-        estantes = EstanteAdapter(a, sec) { item -> abrir(item) }
+        estantes = EstanteAdapter(a, sec) { item, seguir -> abrir(item, seguir) }
         v.findViewById<RecyclerView>(R.id.lista).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = estantes
             itemAnimator = null
+            clipChildren = false
             setItemViewCacheSize(6)
         }
         Carga.asegurar(a, a.lista, sec) { if (isAdded) pintar() }
@@ -59,6 +60,14 @@ class VodFragment : Fragment() {
         visto = Almacen.version
         val todos = Datos.visibles(a, a.lista.id, sec)          // ya vienen de mejor a peor nota
         val filas = mutableListOf<Estante>()
+        // "Seguir viendo": lo que se dejó a medias, lo más reciente primero.
+        val hist = Historial.todos(a, a.lista.id).filter { it.sec == sec }
+        if (hist.isNotEmpty()) {
+            val porId = Datos.items(sec).associateBy { it.id }
+            val itemsHist = hist.map { v -> porId[v.id] ?: Item(v.id, v.nombre, "", logo = v.logo) }
+            val prog = hist.associate { v -> v.id to if (v.dur > 0) v.progreso else 0.02f }
+            filas.add(Estante("Seguir viendo", itemsHist, prog, seguir = true))
+        }
         val mejores = todos.filter { it.nota > 0f }.take(40)
         if (mejores.size >= 5) filas.add(Estante("Mejor valoradas", mejores))
         val porGrupo = todos.groupBy { it.grupoId }
@@ -71,13 +80,15 @@ class VodFragment : Fragment() {
         vacio.visibility = if (todos.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun abrir(item: Item) {
+    /** seguir: viene de "Seguir viendo" (la serie empieza sola por el episodio en curso). */
+    private fun abrir(item: Item, seguir: Boolean = false) {
         val a = ini
         if (sec == "series") {
             startActivity(
                 Intent(a, SerieActivity::class.java)
                     .putExtra("lista", a.lista.id).putExtra("serie", item.id)
                     .putExtra("nombre", item.nombre).putExtra("portada", item.logo)
+                    .putExtra("reanudar", seguir)
             )
         } else {
             Datos.reproduccion = listOf(item)
@@ -86,13 +97,13 @@ class VodFragment : Fragment() {
     }
 }
 
-data class Estante(val titulo: String, val items: List<Item>)
+data class Estante(val titulo: String, val items: List<Item>, val progreso: Map<String, Float> = emptyMap(), val seguir: Boolean = false)
 
 /** Lista vertical: el destacado y, debajo, una fila horizontal de carátulas por estante. */
 class EstanteAdapter(
     private val act: Activity,
     private val sec: String,
-    private val alAbrir: (Item) -> Unit,
+    private val alAbrir: (Item, Boolean) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var destacado: Item? = null
@@ -125,7 +136,8 @@ class EstanteAdapter(
     inner class FilaVH(v: View) : RecyclerView.ViewHolder(v) {
         val titulo: TextView = v.findViewById(R.id.titulo)
         val fila: RecyclerView = v.findViewById(R.id.fila)
-        val carteles = PosterAdapter(alAbrir)
+        var seguir = false
+        val carteles = PosterAdapter { item -> alAbrir(item, seguir) }
 
         init {
             fila.layoutManager = LinearLayoutManager(act, LinearLayoutManager.HORIZONTAL, false).apply { initialPrefetchItemCount = 8 }
@@ -153,10 +165,12 @@ class EstanteAdapter(
                 nombresGrupo[d.grupoId],
             ).joinToString("   ·   ")
             h.ver.text = if (sec == "series") "Ver episodios" else "▶  Reproducir"
-            h.ver.setOnClickListener { alAbrir(d) }
+            h.ver.setOnClickListener { alAbrir(d, false) }
         } else if (h is FilaVH) {
             val e = estantes[position - if (hayDestacado) 1 else 0]
             h.titulo.text = e.titulo
+            h.seguir = e.seguir
+            h.carteles.progreso = e.progreso
             h.carteles.mostrar(e.items)
             h.fila.scrollToPosition(0)
         }

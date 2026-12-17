@@ -179,6 +179,8 @@ class CanalAdapter(
 class PosterAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapter<PosterAdapter.VH>() {
     var items: List<Item> = emptyList()
         private set
+    /** Solo en "Seguir viendo": parte vista de cada elemento (0 a 1). */
+    var progreso: Map<String, Float> = emptyMap()
 
     fun mostrar(l: List<Item>) {
         items = l
@@ -191,13 +193,14 @@ class PosterAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapter
         val inicial: TextView = v.findViewById(R.id.inicial)
         val titulo: TextView = v.findViewById(R.id.titulo)
         val nota: TextView = v.findViewById(R.id.nota)
+        val progreso: ProgressBar = v.findViewById(R.id.progreso)
     }
 
     override fun getItemCount() = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_poster, parent, false))
-        Ui.zoomAlFoco(h.zona, 1.1f)
+        Ui.zoomAlFoco(h.zona, 1.12f)
         return h
     }
 
@@ -207,6 +210,9 @@ class PosterAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapter
         Ui.logo(h.logo, h.inicial, it.logo, it.nombre, cartel = true)
         h.nota.visibility = if (it.nota > 0f) View.VISIBLE else View.GONE
         h.nota.text = "★ " + String.format("%.1f", it.nota)
+        val visto = progreso[it.id]
+        h.progreso.visibility = if (visto != null) View.VISIBLE else View.GONE
+        h.progreso.progress = ((visto ?: 0f) * 1000).toInt()
         h.zona.setOnClickListener {
             val p = h.bindingAdapterPosition
             if (p != RecyclerView.NO_POSITION) alPulsar(items[p])

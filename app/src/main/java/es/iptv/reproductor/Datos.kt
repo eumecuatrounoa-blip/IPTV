@@ -37,6 +37,11 @@ data class Item(
     val logo: String = "",
     /** Calificación de 0 a 10 (películas y series de Xtream). 0 = sin nota. */
     val nota: Float = 0f,
+    /** Solo episodios: número, título, sinopsis y duración. */
+    val num: String = "",
+    val titulo: String = "",
+    val desc: String = "",
+    val dur: String = "",
 )
 
 /** Secciones: "tv", "pelis", "series". Para reproducir episodios se usa "episodio". */
@@ -252,4 +257,77 @@ object Datos {
     fun normalizar(s: String): String =
         java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "").trim()
+}
+
+/** Una entrada de "Seguir viendo": la película o la serie (con su episodio) y por dónde se iba. */
+data class Visto(
+    val sec: String,            // "pelis" o "series"
+    val id: String,             // película o serie
+    val nombre: String,
+    val logo: String,
+    val episodio: String = "",  // solo series: episodio en curso
+    val episodioNombre: String = "",
+    val pos: Long = 0,
+    val dur: Long = 0,
+    val fecha: Long = System.currentTimeMillis(),
+) {
+    val progreso: Float get() = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+}
+
+/**
+ * Historial de películas y series para seguir donde se dejó.
+ * También guarda el punto de cada episodio, para marcar los vistos y los empezados.
+ */
+object Historial {
+    private const val MAXIMO = 40
+    private fun p(c: Context) = c.getSharedPreferences("iptv_historial", Context.MODE_PRIVATE)
+
+    fun todos(c: Context, listaId: String): List<Visto> {
+        val a = JSONArray(p(c).getString("h_$listaId", "[]") ?: "[]")
+        return (0 until a.length()).mapNotNull {
+            val o = a.optJSONObject(it) ?: return@mapNotNull null
+            Visto(
+                o.optString("s"), o.optString("i"), o.optString("n"), o.optString("l"),
+                o.optString("e"), o.optString("en"), o.optLong("p"), o.optLong("d"), o.optLong("f"),
+            )
+        }.sortedByDescending { it.fecha }
+    }
+
+    fun de(c: Context, listaId: String, sec: String, id: String): Visto? =
+        todos(c, listaId).firstOrNull { it.sec == sec && it.id == id }
+
+    private fun escribir(c: Context, listaId: String, l: List<Visto>) {
+        val a = JSONArray()
+        l.sortedByDescending { it.fecha }.take(MAXIMO).forEach {
+            a.put(JSONObject().put("s", it.sec).put("i", it.id).put("n", it.nombre).put("l", it.logo)
+                .put("e", it.episodio).put("en", it.episodioNombre).put("p", it.pos).put("d", it.dur).put("f", it.fecha))
+        }
+        p(c).edit().putString("h_$listaId", a.toString()).apply()
+        Almacen.version++
+    }
+
+    fun guardar(c: Context, listaId: String, v: Visto) =
+        escribir(c, listaId, todos(c, listaId).filterNot { it.sec == v.sec && it.id == v.id } + v)
+
+    fun quitar(c: Context, listaId: String, sec: String, id: String) =
+        escribir(c, listaId, todos(c, listaId).filterNot { it.sec == sec && it.id == id })
+
+    /** Punto de cada episodio de una serie: id -> (posición, duración). Duración = posición: visto entero. */
+    fun episodios(c: Context, listaId: String, serieId: String): Map<String, Pair<Long, Long>> {
+        val o = JSONObject(p(c).getString("e_${listaId}_$serieId", "{}") ?: "{}")
+        val r = HashMap<String, Pair<Long, Long>>()
+        o.keys().forEach { k -> o.optJSONArray(k)?.let { r[k] = it.optLong(0) to it.optLong(1) } }
+        return r
+    }
+
+    fun guardarEpisodio(c: Context, listaId: String, serieId: String, episodioId: String, pos: Long, dur: Long) {
+        val clave = "e_${listaId}_$serieId"
+        val o = JSONObject(p(c).getString(clave, "{}") ?: "{}")
+        o.put(episodioId, JSONArray().put(pos).put(dur))
+        p(c).edit().putString(clave, o.toString()).apply()
+    }
+
+    /** Se reanuda si se vio más de 30 segundos y menos del 95 %. */
+    fun reanudable(pos: Long, dur: Long) = pos > 30_000 && (dur <= 0 || pos < dur * 0.95)
+    fun terminado(pos: Long, dur: Long) = dur > 0 && pos >= dur * 0.95
 }

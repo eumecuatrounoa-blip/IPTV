@@ -163,8 +163,14 @@ object Fuente {
             for (i in 0 until arr.length()) {
                 val e = arr.optJSONObject(i) ?: continue
                 val n = e.optString("episode_num", (i + 1).toString())
-                val t = e.optString("title", "Episodio $n")
-                eps.add(Item(e.optString("id"), "T$numero · E$n  $t", numero, ext = e.optString("container_extension", "mp4")))
+                val t = limpiarTitulo(e.optString("title", ""), n)
+                val inf = e.optJSONObject("info")
+                val img = inf?.optString("movie_image").orEmpty().let { if (it == "null") "" else it }
+                val plot = inf?.optString("plot").orEmpty().let { if (it == "null") "" else it }
+                eps.add(Item(
+                    e.optString("id"), "T$numero · E$n  $t", numero, ext = e.optString("container_extension", "mp4"),
+                    logo = img, num = n, titulo = t, desc = plot, dur = duracion(inf),
+                ))
             }
             if (eps.isNotEmpty()) temporadas.add(Temporada(numero, eps))
         }
@@ -179,6 +185,26 @@ object Fuente {
             }
         }
         return FichaSerie(sinopsis, portada, datos, temporadas)
+    }
+
+    /** "Mi serie - S01E03 - El viaje" -> "El viaje". Si no queda nada, "Episodio 3". */
+    private fun limpiarTitulo(t: String, n: String): String {
+        val sinCodigo = t.replace(Regex("(?i).*?s\\d{1,2}\\s*e\\d{1,3}\\s*[-–:]?\\s*"), "").trim()
+        val r = if (sinCodigo.isNotEmpty() && sinCodigo != t) sinCodigo else t.trim()
+        return if (r.isEmpty() || r == "null") "Episodio $n" else r
+    }
+
+    /** Duración legible: "45 min" o "1 h 05 min". */
+    private fun duracion(inf: JSONObject?): String {
+        if (inf == null) return ""
+        var seg = inf.optInt("duration_secs", 0)
+        if (seg <= 0) {
+            val p = inf.optString("duration").split(":").mapNotNull { it.trim().toIntOrNull() }
+            if (p.size == 3) seg = p[0] * 3600 + p[1] * 60 + p[2]
+        }
+        if (seg <= 0) return ""
+        val min = (seg + 30) / 60
+        return if (min >= 60) "${min / 60} h ${"%02d".format(min % 60)} min" else "$min min"
     }
 
     private fun atributo(linea: String, clave: String): String? =

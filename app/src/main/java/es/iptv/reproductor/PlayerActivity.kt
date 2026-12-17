@@ -61,6 +61,17 @@ class PlayerActivity : AppCompatActivity() {
     private val esconderRotulo = Runnable { rotulo.visibility = View.GONE }
     private val esconderBarra = Runnable { barra.visibility = View.GONE }
     private var indice = 0
+    private var ultimoIndice = -1
+    // Solo episodios: la serie a la que pertenecen (para "Seguir viendo").
+    private var serieId = ""
+    private var serieNombre = ""
+    private var seriePortada = ""
+    private val guardarCada = object : Runnable {
+        override fun run() {
+            guardarProgreso()
+            reloj.postDelayed(this, 10_000)
+        }
+    }
     private var posicion = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,6 +83,9 @@ class PlayerActivity : AppCompatActivity() {
         sec = intent.getStringExtra("seccion") ?: "tv"
         indice = savedInstanceState?.getInt("indice") ?: intent.getIntExtra("indice", 0)
         posicion = savedInstanceState?.getLong("posicion") ?: 0L
+        serieId = intent.getStringExtra("serie") ?: ""
+        serieNombre = intent.getStringExtra("serieNombre") ?: ""
+        seriePortada = intent.getStringExtra("seriePortada") ?: ""
 
         vista = findViewById(R.id.vista)
         toque = findViewById(R.id.toque)
@@ -140,6 +154,8 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        reloj.removeCallbacks(guardarCada)
+        guardarProgreso()
         player?.let {
             indice = it.currentMediaItemIndex
             posicion = if (sec == "tv") 0L else it.currentPosition
@@ -179,10 +195,26 @@ class PlayerActivity : AppCompatActivity() {
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(if (sec == "tv") "${i + 1}  ${c.nombre}" else c.nombre).build())
                 .build()
         }
-        p.setMediaItems(items, indice.coerceIn(0, items.size - 1), if (posicion > 0) posicion else C.TIME_UNSET)
+        indice = indice.coerceIn(0, items.size - 1)
+        // Películas y episodios: si se dejaron a medias, se sigue por donde se iba.
+        var reanudado = false
+        if (posicion <= 0 && sec != "tv") {
+            val it0 = elementos[indice]
+            val previo = if (sec == "pelis") Historial.de(this, lista.id, "pelis", it0.id)?.let { it.pos to it.dur }
+            else if (serieId.isNotEmpty()) Historial.episodios(this, lista.id, serieId)[it0.id] else null
+            if (previo != null && Historial.reanudable(previo.first, previo.second)) { posicion = previo.first; reanudado = true }
+        }
+        p.setMediaItems(items, indice, if (posicion > 0) posicion else C.TIME_UNSET)
+        ultimoIndice = indice
+        if (reanudado) reloj.postDelayed({ mostrarRotulo("Continuando donde lo dejaste (" + comoHora(posicion) + ")", 4000) }, 600)
         p.repeatMode = if (sec == "tv") Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
         p.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Un episodio que acaba solo y da paso al siguiente queda como visto.
+                if (sec == "episodio" && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    Datos.reproduccion.getOrNull(ultimoIndice)?.let { registrar(it, 1, 1) }
+                }
+                ultimoIndice = p.currentMediaItemIndex
                 presentar(p.currentMediaItemIndex)
                 if (p.playbackState == Player.STATE_IDLE) p.prepare()
             }
@@ -192,7 +224,11 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED && sec != "tv") finish()
+                if (state == Player.STATE_ENDED && sec != "tv") {
+                    Datos.reproduccion.getOrNull(p.currentMediaItemIndex)?.let { registrar(it, 1, 1) }
+                    posicion = 0
+                    finish()
+                }
             }
         })
         p.prepare()
@@ -200,7 +236,11 @@ class PlayerActivity : AppCompatActivity() {
         vista.player = p
         player = p
         presentar(p.currentMediaItemIndex)
-        if (sec != "tv") vista.showController()
+        if (sec != "tv") {
+            vista.showController()
+            reloj.removeCallbacks(guardarCada)
+            reloj.postDelayed(guardarCada, 10_000)
+        }
     }
 
     /** Al empezar un canal: barra de información. En películas y episodios: el título arriba. */
@@ -235,6 +275,37 @@ class PlayerActivity : AppCompatActivity() {
             bBarra.progress = Guia.progreso(a)
         }
         bSiguiente.text = if (s != null) "A continuación   " + Guia.hora(s.inicio) + "  ·  " + s.titulo else ""
+    }
+
+    private fun comoHora(ms: Long): String {
+        val s = ms / 1000
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s / 60) % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+
+    /** Guarda por dónde va la película o el episodio actual. */
+    private fun guardarProgreso() {
+        if (!::sec.isInitialized || sec == "tv") return
+        val p = player ?: return
+        val item = Datos.reproduccion.getOrNull(p.currentMediaItemIndex) ?: return
+        val pos = p.currentPosition
+        if (pos < 5_000) return
+        registrar(item, pos, if (p.duration > 0) p.duration else 0L)
+    }
+
+    private fun registrar(item: Item, pos: Long, dur: Long) {
+        if (sec == "pelis") {
+            if (Historial.terminado(pos, dur)) Historial.quitar(this, lista.id, "pelis", item.id)
+            else Historial.guardar(this, lista.id, Visto("pelis", item.id, item.nombre, item.logo, pos = pos, dur = dur))
+        } else if (sec == "episodio" && serieId.isNotEmpty()) {
+            Historial.guardarEpisodio(this, lista.id, serieId, item.id, pos, dur)
+            if (Historial.terminado(pos, dur)) {
+                val siguiente = Datos.reproduccion.getOrNull(Datos.reproduccion.indexOf(item) + 1)
+                if (siguiente != null) Historial.guardar(this, lista.id, Visto("series", serieId, serieNombre, seriePortada, siguiente.id, siguiente.nombre))
+                else Historial.quitar(this, lista.id, "series", serieId)
+            } else {
+                Historial.guardar(this, lista.id, Visto("series", serieId, serieNombre, seriePortada, item.id, item.nombre, pos, dur))
+            }
+        }
     }
 
     private fun mostrarBarra() {
