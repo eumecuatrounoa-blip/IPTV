@@ -15,7 +15,7 @@
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:duplicateParentState="true"
-        app:tint="@color/menu_tinte" />
+        app:tint="@color/menu_tinte_abajo" />
 
     <TextView
         android:id="@+id/etiqueta"
@@ -24,6 +24,6 @@
         android:layout_marginTop="4dp"
         android:duplicateParentState="true"
         android:maxLines="1"
-        android:textColor="@color/menu_tinte"
+        android:textColor="@color/menu_tinte_abajo"
         android:textSize="11sp" />
 </LinearLayout>

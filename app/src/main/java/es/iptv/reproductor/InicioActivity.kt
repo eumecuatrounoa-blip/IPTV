@@ -56,6 +56,11 @@ class InicioActivity : AppCompatActivity() {
             entradas.add(clave to v)
         }
 
+        // "Atrás" desde el menú principal sale de la app; la gestión de listas está en Ajustes.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { finishAffinity() }
+        })
+
         if (savedInstanceState == null) elegir("directo")
         else {
             actual = savedInstanceState.getString("actual") ?: "directo"
@@ -83,25 +88,37 @@ class InicioActivity : AppCompatActivity() {
         supportFragmentManager.beginTransaction().replace(R.id.contenido, f).commit()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::lista.isInitialized && Almacen.lista(this, lista.id) == null) {
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+        }
+    }
+
     private fun marcar() = entradas.forEach { (k, v) -> v.isSelected = k == actual }
 
     private fun ajustes() {
-        AlertDialog.Builder(this).setTitle(lista.nombre)
-            .setItems(arrayOf("Comprobar qué canales funcionan", "Ocultar grupos y canales", "Generalistas: elegir la versión más estable", "Actualizar la lista", "Cambiar de lista", "Buscar actualizaciones de la app")) { _, i ->
-                when (i) {
-                    0 -> Carga.asegurar(this, lista, "tv") { Comprobador.comprobarTodos(this, lista) { repintar() } }
-                    1 -> organizar()
-                    2 -> Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } }
-                    3 -> {
-                        Datos.borrarCache(this, lista.id)
-                        val v = actual
-                        actual = ""
-                        elegir(v.ifEmpty { "directo" })
-                    }
-                    4 -> finish()
-                    5 -> Actualizador.comprobar(this, avisarSiNoHay = true)
-                }
-            }.show()
+        val opciones = listOf<Pair<String, () -> Unit>>(
+            "Comprobar qué canales funcionan" to { Carga.asegurar(this, lista, "tv") { Comprobador.comprobarTodos(this, lista) { repintar() } } },
+            "Ocultar lo que no está en castellano" to { conTodo { Idioma.ocultarNoCastellano(this, lista) { repintar() } } },
+            "Ocultar grupos y canales" to { organizar() },
+            "Generalistas: elegir la versión más estable" to { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } },
+            "Actualizar la lista" to { Datos.borrarCache(this, lista.id); repintar() },
+            "Gestionar listas" to { startActivity(Intent(this, MainActivity::class.java).putExtra("gestionar", true)) },
+            "Buscar actualizaciones de la app" to { Actualizador.comprobar(this, avisarSiNoHay = true) },
+        )
+        AlertDialog.Builder(this).setTitle("Ajustes · " + lista.nombre)
+            .setItems(opciones.map { it.first }.toTypedArray()) { _, i -> opciones[i].second() }
+            .show()
+    }
+
+    /** Asegura que estén cargadas todas las secciones (TV y, en Xtream, películas y series). */
+    private fun conTodo(despues: () -> Unit) {
+        Carga.asegurar(this, lista, "tv") {
+            if (lista.tipo == "xtream") Carga.asegurar(this, lista, "pelis") { Carga.asegurar(this, lista, "series") { despues() } }
+            else despues()
+        }
     }
 
     /** Vuelve a pintar la pantalla abierta tras ocultar o reordenar. */

@@ -16,7 +16,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Orden de los canales: los "fijados" van primero; al principio, las cadenas generalistas. */
 object Orden {
-    /** Por orden: La 1, La 2, Antena 3, Cuatro, Telecinco, laSexta, 7 Región de Murcia y 24 Horas. Primero se busca el nombre exacto. */
+    /**
+     * Orden de los diales de Movistar Plus+: 1 La 1, 2 La 2, 3 Antena 3, 4 Cuatro, 5 Telecinco, 6 laSexta,
+     * 7 Movistar Plus+, 8 Vamos, 9 la autonómica (7 Región de Murcia) y, después, 24 Horas.
+     * Primero se busca el nombre exacto.
+     */
     private val PRINCIPALES = listOf(
         listOf("la 1", "la1", "tve 1", "tve1", "tve la 1", "tve"),
         listOf("la 2", "la2", "tve 2", "tve2", "tve la 2"),
@@ -24,7 +28,11 @@ object Orden {
         listOf("cuatro"),
         listOf("telecinco", "tele 5", "tele5"),
         listOf("la sexta", "lasexta", "sexta"),
-        // 7 Región de Murcia ("7RM", "La 7", "7TV Región de Murcia"…)
+        // Dial 7: Movistar Plus+ (antes #0)
+        listOf("movistar plus", "movistar", "movistarplus", "m plus", "0", "movistar plus 0", "movistar 0", "m 0"),
+        // Dial 8: Vamos por M+
+        listOf("vamos", "m vamos", "vamos por m", "movistar vamos", "movistar plus vamos"),
+        // Dial 9: autonómica. 7 Región de Murcia ("7RM", "La 7", "7TV Región de Murcia"…)
         listOf("7rm", "7 rm", "la 7", "la7", "7tv", "7", "7 region de murcia", "7tv region de murcia", "la 7 region de murcia", "7 murcia"),
         // Canal 24 Horas de TVE
         listOf("24h", "24 h", "24 horas", "canal 24 horas", "canal 24h", "tve 24h", "tve 24 horas", "24h tve", "la 24h"),
@@ -196,7 +204,7 @@ object Comprobador {
     fun elegirEstables(a: Activity, l: Lista, alAcabar: () -> Unit) {
         val grupos = Orden.candidatas(Datos.items("tv"))
         if (grupos.isEmpty()) {
-            Dialogos.error(a, "Generalistas", "No he encontrado La 1, La 2, Antena 3, Cuatro, Telecinco, laSexta, 7RM ni 24 Horas por su nombre en esta lista. Puedes fijar cualquier canal manteniéndolo pulsado.")
+            Dialogos.error(a, "Generalistas", "No he encontrado las generalistas (La 1, La 2, Antena 3, Cuatro, Telecinco, laSexta, Movistar Plus+, Vamos, 7RM, 24 Horas) por su nombre en esta lista. Puedes fijar cualquier canal manteniéndolo pulsado.")
             return
         }
         val pruebas = grupos.sumOf { if (it.size > 1) it.size else 0 }
@@ -206,17 +214,18 @@ object Comprobador {
             var hechas = 0
             val elegidos = grupos.map { cands ->
                 if (cands.size == 1) return@map cands[0]
-                var mejor: Item? = null
-                var tMejor = Long.MAX_VALUE
+                // De las versiones que emiten, la de mejor calidad estable (HD antes que SD, FHD o 4K);
+                // a igualdad, la que responde más rápido.
+                val buenas = ArrayList<Pair<Item, Long>>()
                 for (c in cands) {
                     val t0 = System.nanoTime()
                     val ok = funciona(l, c)
                     val ms = (System.nanoTime() - t0) / 1_000_000
-                    if (ok && ms < tMejor) { mejor = c; tMejor = ms }
+                    if (ok) buenas.add(c to ms)
                     hechas++
                     if (l.tipo == "xtream") Thread.sleep(1200)
                 }
-                mejor ?: cands[0]
+                buenas.minWithOrNull(compareBy<Pair<Item, Long>>({ Orden.rango(it.first.nombre) }, { it.second }))?.first ?: cands[0]
             }
             principal.post {
                 if (a.isDestroyed) return@post

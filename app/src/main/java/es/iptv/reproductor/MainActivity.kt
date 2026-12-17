@@ -35,7 +35,11 @@ class MainActivity : AppCompatActivity() {
             text = "Versión 1.${BuildConfig.VERSION_CODE}  ·  Buscar actualizaciones"
             setOnClickListener { Actualizador.comprobar(this@MainActivity, avisarSiNoHay = true) }
         }
-        if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN) arrancarDondeSeDejo()
+        // Al abrir la app no se muestra esta pantalla: solo desde Ajustes → Gestionar listas, o si aún no hay ninguna.
+        if (savedInstanceState == null && !intent.getBooleanExtra("gestionar", false) && arrancarDondeSeDejo()) {
+            finish()
+            return
+        }
     }
 
     /**
@@ -43,11 +47,12 @@ class MainActivity : AppCompatActivity() {
      * si fue una película o una serie (o no hay nada), se abre el menú principal de la última lista.
      * "Ajustes → Cambiar de lista" vuelve aquí.
      */
-    private fun arrancarDondeSeDejo() {
+    private fun arrancarDondeSeDejo(): Boolean {
         val listas = Almacen.listas(this)
-        if (listas.isEmpty()) return
+        if (listas.isEmpty()) return false
         val l = listas.find { it.id == Almacen.ultimaLista(this) } ?: listas.first()
         val inicio = Intent(this, InicioActivity::class.java).putExtra("lista", l.id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val ult = Almacen.ultimo(this)
         if (ult != null && ult.first == l.id && ult.second == "tv" && Datos.cargar(this, l.id, "tv")) {
             val canales = Datos.visibles(this, l.id, "tv")
@@ -57,10 +62,11 @@ class MainActivity : AppCompatActivity() {
                 val ver = Intent(this, PlayerActivity::class.java).putExtra("seccion", "tv").putExtra("indice", i)
                 // Al salir del canal se llega al menú principal de la lista, no a "Mis listas".
                 startActivities(arrayOf(inicio, ver))
-                return
+                return true
             }
         }
         startActivity(inicio)
+        return true
     }
 
     override fun onResume() {
@@ -86,7 +92,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun abrir(id: String) {
         val l = Almacen.lista(this, id) ?: return
-        startActivity(Intent(this, InicioActivity::class.java).putExtra("lista", l.id))
+        startActivity(
+            Intent(this, InicioActivity::class.java).putExtra("lista", l.id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        finish()
     }
 
     private fun opciones(id: String) {

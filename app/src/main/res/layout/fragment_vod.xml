@@ -3,46 +3,33 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingStart="@dimen/margen"
-    android:paddingTop="20dp"
-    android:paddingEnd="@dimen/margen">
+    android:paddingTop="12dp">
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/titulo"
+        style="@style/Titulo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:paddingStart="@dimen/margen"
+        android:paddingEnd="@dimen/margen" />
 
-        <TextView
-            android:id="@+id/titulo"
-            style="@style/Titulo"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
-
-    </LinearLayout>
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/chips"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:clipToPadding="false" />
     <TextView
         android:id="@+id/vacio"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="24dp"
         android:gravity="center"
+        android:padding="24dp"
         android:text="No hay nada que mostrar aquí."
         android:textColor="@color/suave"
         android:textSize="16sp"
         android:visibility="gone" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/lista"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="6dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingBottom="12dp" />
+        android:paddingBottom="24dp" />
 </LinearLayout>

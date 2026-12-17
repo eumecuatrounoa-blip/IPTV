@@ -59,11 +59,10 @@ class BuscarFragment : Fragment() {
             }
         })
         aviso.text = "Preparando la búsqueda…"
-        // Se cargan todas las secciones una tras otra, para buscar en todo.
+        // Se puede buscar en cuanto están los canales; películas y series se cargan detrás, sin bloquear.
         Carga.asegurar(a, a.lista, "tv") {
-            if (a.lista.tipo == "xtream") {
-                Carga.asegurar(a, a.lista, "pelis") { Carga.asegurar(a, a.lista, "series") { preparado() } }
-            } else preparado()
+            preparado()
+            if (a.lista.tipo == "xtream") cargarRestoDetras(a.lista)
         }
     }
 
@@ -72,6 +71,29 @@ class BuscarFragment : Fragment() {
         listo = true
         aviso.text = "Escribe el nombre de un canal, una película o una serie."
         if (campo.text.isNotEmpty()) buscar()
+        campo.requestFocus()
+    }
+
+    /** Carga (o descarga) películas y series en segundo plano y, al terminar, repite la búsqueda. */
+    private fun cargarRestoDetras(l: Lista) {
+        val ctx = requireContext().applicationContext
+        val faltan = listOf("pelis", "series").filter { !Datos.tiene(l.id, it) }
+        if (faltan.isEmpty()) return
+        aviso.text = "Escribe para buscar. Cargando también películas y series…"
+        Thread {
+            for (sec in faltan) {
+                try {
+                    if (!Datos.cargar(ctx, l.id, sec)) {
+                        val c = Fuente.descargar(l, sec)
+                        Datos.guardar(ctx, l.id, sec, c.grupos, c.items)
+                    }
+                } catch (e: Exception) { /* se sigue buscando en lo que haya */ }
+                tiempo.post { if (isAdded && campo.text.isNotEmpty()) buscar() }
+            }
+            tiempo.post {
+                if (isAdded && campo.text.isEmpty()) aviso.text = "Escribe el nombre de un canal, una película o una serie."
+            }
+        }.start()
     }
 
     override fun onDestroyView() {

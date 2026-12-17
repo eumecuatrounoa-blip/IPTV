@@ -78,6 +78,7 @@ class ChipAdapter(private val alElegir: (Grupo) -> Unit) : RecyclerView.Adapter<
         val g = grupos[position]
         h.t.text = g.nombre
         h.t.isSelected = g.id == elegido
+        h.t.setTypeface(null, if (g.id == elegido) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         h.t.setOnClickListener {
             val p = h.bindingAdapterPosition
             if (p == RecyclerView.NO_POSITION) return@setOnClickListener

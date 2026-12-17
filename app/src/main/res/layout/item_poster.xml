@@ -1,24 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
+    android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
+    android:clipChildren="false"
+    android:paddingStart="5dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="5dp"
+    android:paddingBottom="10dp">
 
     <LinearLayout
         android:id="@+id/zona"
         android:layout_width="124dp"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:background="@drawable/tarjeta_bg"
+        android:background="@drawable/caratula_bg"
         android:clickable="true"
         android:focusable="true"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:padding="3dp">
 
         <FrameLayout
-            android:layout_width="112dp"
-            android:layout_height="168dp"
+            android:layout_width="118dp"
+            android:layout_height="177dp"
             android:background="@drawable/logo_bg">
 
             <ImageView
@@ -57,11 +60,13 @@
         <TextView
             android:id="@+id/titulo"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
-            android:layout_marginTop="6dp"
+            android:layout_height="34dp"
+            android:layout_marginTop="4dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textColor="@color/texto"
-            android:textSize="13sp" />
+            android:textColor="@color/suave"
+            android:textSize="12sp" />
     </LinearLayout>
 </FrameLayout>
