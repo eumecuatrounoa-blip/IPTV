@@ -78,7 +78,7 @@ class InicioActivity : AppCompatActivity() {
 
     private fun ajustes() {
         AlertDialog.Builder(this).setTitle(lista.nombre)
-            .setItems(arrayOf("Comprobar qué canales funcionan", "Ocultar grupos y canales", "Poner las generalistas primero", "Actualizar la lista", "Cambiar de lista")) { _, i ->
+            .setItems(arrayOf("Comprobar qué canales funcionan", "Ocultar grupos y canales", "Poner las generalistas primero", "Actualizar la lista", "Cambiar de lista", "Buscar actualizaciones de la app")) { _, i ->
                 when (i) {
                     0 -> Carga.asegurar(this, lista, "tv") { Comprobador.comprobarTodos(this, lista) { repintar() } }
                     1 -> organizar()
@@ -96,6 +96,7 @@ class InicioActivity : AppCompatActivity() {
                         elegir(v.ifEmpty { "directo" })
                     }
                     4 -> finish()
+                    5 -> Actualizador.comprobar(this, avisarSiNoHay = true)
                 }
             }.show()
     }

@@ -42,6 +42,18 @@
         android:layout_marginTop="16dp"
         android:layout_weight="1" />
 
+    <TextView
+        android:id="@+id/version"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/menu_bg"
+        android:focusable="true"
+        android:clickable="true"
+        android:gravity="center"
+        android:padding="10dp"
+        android:textColor="@color/suave"
+        android:textSize="13sp" />
+
     <Button
         android:id="@+id/anadir"
         android:layout_width="match_parent"

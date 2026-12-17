@@ -29,6 +29,11 @@ class MainActivity : AppCompatActivity() {
             adapter = adaptador
         }
         findViewById<Button>(R.id.anadir).setOnClickListener { anadir() }
+        findViewById<TextView>(R.id.version).apply {
+            text = "Versión 1.${BuildConfig.VERSION_CODE}  ·  Buscar actualizaciones"
+            setOnClickListener { Actualizador.comprobar(this@MainActivity, avisarSiNoHay = true) }
+        }
+        Actualizador.comprobarSiToca(this)
     }
 
     override fun onResume() {

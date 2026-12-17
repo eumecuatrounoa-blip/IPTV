@@ -11,14 +11,38 @@ android {
         applicationId = "es.iptv.reproductor"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // En GitHub, cada compilación sube el número de versión (para el aviso de actualización).
+        val numero = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = numero
+        versionName = "1.$numero"
+        buildConfigField("String", "REPO_GITHUB", "\"" + (System.getenv("GITHUB_REPOSITORY") ?: "") + "\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // Firma fija: el archivo y la contraseña llegan desde los "secrets" de GitHub.
+    // Así cada APK nueva se instala encima de la anterior sin perder datos.
+    val firma = file("firma.jks")
+    signingConfigs {
+        create("fija") {
+            if (firma.exists()) {
+                storeFile = firma
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "app"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (firma.exists()) signingConfig = signingConfigs.getByName("fija")
+        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (firma.exists()) signingConfigs.getByName("fija") else signingConfigs.getByName("debug")
         }
     }
 
