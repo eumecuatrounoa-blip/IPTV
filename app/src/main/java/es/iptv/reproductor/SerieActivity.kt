@@ -171,7 +171,7 @@ class EpisodioAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapt
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_episodio, parent, false))
-        Ui.zoomAlFoco(h.zona, 1.03f)
+        Ui.zoomAlFoco(h.zona, 1f)
         return h
     }
 

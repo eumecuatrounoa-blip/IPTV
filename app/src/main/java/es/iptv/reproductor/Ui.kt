@@ -125,7 +125,7 @@ class CanalAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_canal, parent, false))
-        Ui.zoomAlFoco(h.zona, if (compacto) 1.02f else 1.03f)
+        Ui.zoomAlFoco(h.zona, 1f)
         h.bloqueSig.visibility = if (ancho && !compacto) View.VISIBLE else View.GONE
         if (compacto) h.ahora.maxLines = 1
         return h

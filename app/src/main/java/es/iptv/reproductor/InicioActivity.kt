@@ -29,7 +29,6 @@ class InicioActivity : AppCompatActivity() {
 
         val opciones = mutableListOf(
             Triple("directo", "Directo", R.drawable.ic_m_directo),
-            Triple("guia", "Guía TV", R.drawable.ic_m_guia),
         )
         if (lista.tipo == "xtream") {
             opciones.add(Triple("pelis", "Películas", R.drawable.ic_m_peli))
@@ -101,10 +100,9 @@ class InicioActivity : AppCompatActivity() {
 
     private fun ajustes() {
         val opciones = listOf<Pair<String, () -> Unit>>(
-            "Comprobar qué canales funcionan" to { Carga.asegurar(this, lista, "tv") { Comprobador.comprobarTodos(this, lista) { repintar() } } },
             "Ocultar lo que no está en castellano" to { conTodo { Idioma.ocultarNoCastellano(this, lista) { repintar() } } },
             "Ocultar grupos y canales" to { organizar() },
-            "Ordenar canales como Movistar Plus+" to { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } },
+            "Buscar versión más estable de canales" to { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } },
             "Actualizar la lista" to { Datos.borrarCache(this, lista.id); repintar() },
             "Gestionar listas" to { startActivity(Intent(this, MainActivity::class.java).putExtra("gestionar", true)) },
             "Buscar actualizaciones de la app" to { Actualizador.comprobar(this, avisarSiNoHay = true) },
