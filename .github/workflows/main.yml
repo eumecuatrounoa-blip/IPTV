@@ -2,7 +2,11 @@ name: Compilar APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -19,14 +23,33 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Preparar la firma fija
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/firma.jks
+            echo "Firma fija preparada"
+          else
+            echo "::warning::Falta el secret KEYSTORE_BASE64: la APK saldrá con una firma provisional"
+          fi
+
       - name: Compilar
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --no-daemon
 
-      - name: Ver dónde está la APK
-        run: find . -name "*.apk"
+      - name: Preparar la APK
+        run: cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" ReproductorIPTV.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: ReproductorIPTV-APK
-          path: "**/build/outputs/apk/**/*.apk"
-          if-no-files-found: error
+          path: ReproductorIPTV.apk
+
+      - name: Publicar versión (para el aviso de actualización)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Versión 1.${{ github.run_number }}
+          files: ReproductorIPTV.apk
