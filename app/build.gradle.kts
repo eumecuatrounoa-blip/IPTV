@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "es.iptv.reproductor"
-        minSdk = 26
+        minSdk = 22
         targetSdk = 34
         // En GitHub, cada compilación sube el número de versión (para el aviso de actualización).
         val numero = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()

@@ -63,7 +63,7 @@ object Actualizador {
     }
 
     private fun descargar(a: Activity, url: String) {
-        if (!a.packageManager.canRequestPackageInstalls()) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
             AlertDialog.Builder(a)
                 .setTitle("Falta un permiso")
                 .setMessage("Para instalar la actualización, permite a esta app «Instalar apps desconocidas» y vuelve a pulsar Actualizar.")
@@ -84,7 +84,13 @@ object Actualizador {
                 a.runOnUiThread {
                     if (a.isDestroyed) return@runOnUiThread
                     espera.dismiss()
-                    val uri = FileProvider.getUriForFile(a, a.packageName + ".archivos", apk)
+                    // Android 7 o más: enlace seguro (FileProvider). Android 5-6 (Fire TV antiguos): archivo en almacenamiento externo.
+                    val uri = if (android.os.Build.VERSION.SDK_INT >= 24) FileProvider.getUriForFile(a, a.packageName + ".archivos", apk)
+                    else {
+                        val fuera = File(a.getExternalFilesDir(null) ?: a.cacheDir, "actualizacion.apk")
+                        apk.copyTo(fuera, overwrite = true)
+                        Uri.fromFile(fuera)
+                    }
                     val instalar = Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

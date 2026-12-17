@@ -1,5 +1,6 @@
 package es.iptv.reproductor
 
+import androidx.core.content.ContextCompat
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -107,7 +108,7 @@ class GuiaFragment : Fragment() {
             for (k in 0 until 6) {
                 val t = TextView(requireContext())
                 t.text = Guia.hora(inicio + k * MEDIA_HORA)
-                t.setTextColor(requireContext().getColor(R.color.suave))
+                t.setTextColor(ContextCompat.getColor(requireContext(), R.color.suave))
                 t.textSize = 12f
                 t.gravity = Gravity.CENTER_VERTICAL
                 regla.addView(t, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
@@ -168,7 +169,7 @@ class FilasGuiaAdapter(
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             textSize = 13f
-            setTextColor(act.getColor(R.color.texto))
+            setTextColor(ContextCompat.getColor(act, R.color.texto))
             setPadding(act.dp(8), act.dp(4), act.dp(8), act.dp(4))
             gravity = Gravity.CENTER_VERTICAL
             background = act.getDrawable(R.drawable.programa_bg)
@@ -201,7 +202,7 @@ class FilasGuiaAdapter(
             fr.addView(b, FrameLayout.LayoutParams(ancho, FrameLayout.LayoutParams.MATCH_PARENT).apply { leftMargin = izq })
         }
         if (ahora in inicio until fin) {
-            val linea = View(act).apply { setBackgroundColor(act.getColor(R.color.directo)) }
+            val linea = View(act).apply { setBackgroundColor(ContextCompat.getColor(act, R.color.directo)) }
             fr.addView(linea, FrameLayout.LayoutParams(act.dp(2), FrameLayout.LayoutParams.MATCH_PARENT).apply {
                 leftMargin = ((ahora - inicio) * w / VENTANA).toInt()
             })

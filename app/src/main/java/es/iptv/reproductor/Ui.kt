@@ -1,5 +1,6 @@
 package es.iptv.reproductor
 
+import androidx.core.content.ContextCompat
 import android.app.Activity
 import android.content.Context
 import android.view.LayoutInflater
@@ -141,7 +142,7 @@ class CanalAdapter(
             val a = Guia.actual(ps)
             val s = Guia.siguiente(ps)
             h.ahora.text = a?.titulo ?: if (Guia.disponible(lista)) "Sin información de programación" else ""
-            h.ahora.setTextColor(act.getColor(if (a != null) R.color.texto else R.color.suave))
+            h.ahora.setTextColor(ContextCompat.getColor(act, if (a != null) R.color.texto else R.color.suave))
             h.barra.visibility = if (a != null) View.VISIBLE else View.INVISIBLE
             h.barra.progress = if (a != null) Guia.progreso(a) else 0
             h.siguiente.text = if (s != null) Guia.hora(s.inicio) + "  " + s.titulo else "—"

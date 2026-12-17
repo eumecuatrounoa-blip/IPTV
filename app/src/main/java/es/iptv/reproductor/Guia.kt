@@ -225,7 +225,7 @@ object Guia {
             }
             ev = x.next()
         }
-        mapa.keys.forEach { k -> nombres.putIfAbsent(Datos.normalizar(k), k) }
+        mapa.keys.forEach { k -> val n = Datos.normalizar(k); if (!nombres.containsKey(n)) nombres[n] = k }
         programas = mapa.mapValues { (_, v) -> v.sortedBy { it.inicio } }
         alias = nombres
     }
