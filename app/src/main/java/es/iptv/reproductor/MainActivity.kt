@@ -117,7 +117,7 @@ class MainActivity : AppCompatActivity() {
                 actual?.id ?: UUID.randomUUID().toString(),
                 nombre.text.toString().trim().ifEmpty { "Mi lista" }, "xtream", s, u, c,
                 if (m3u8.isChecked) "m3u8" else "ts",
-                agente = Fuente.AGENTES[agente.selectedItemPosition].second,
+                agente = agente(),
             )
             if (actual == null || actual.servidor != l.servidor || actual.usuario != l.usuario || actual.clave != l.clave || actual.agente != l.agente) {
                 Datos.borrarCache(this, l.id)
@@ -129,13 +129,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Desplegable "Identificarse como", con la opción guardada elegida. */
-    private fun prepararAgente(v: View, actual: Lista?): Spinner {
+    /** Desplegable "Identificarse como", con la opción guardada elegida; "Otro" muestra un campo de texto. */
+    private fun prepararAgente(v: View, actual: Lista?): () -> String {
         val sp = v.findViewById<Spinner>(R.id.s_agente)
+        val otro = v.findViewById<EditText>(R.id.e_agente)
         sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, Fuente.AGENTES.map { it.first })
-        val i = Fuente.AGENTES.indexOfFirst { it.second == (actual?.agente ?: "") }
-        sp.setSelection(if (i >= 0) i else 0)
-        return sp
+        val guardado = actual?.agente ?: ""
+        var i = Fuente.AGENTES.indexOfFirst { it.second == guardado }
+        if (i < 0) { i = Fuente.AGENTES.indexOfFirst { it.second == "*" }; otro.setText(guardado) }
+        sp.setSelection(i)
+        sp.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, vista: View?, pos: Int, id: Long) {
+                otro.visibility = if (Fuente.AGENTES[pos].second == "*") View.VISIBLE else View.GONE
+            }
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+        }
+        return {
+            val valor = Fuente.AGENTES[sp.selectedItemPosition].second
+            if (valor == "*") otro.text.toString().trim() else valor
+        }
     }
 
     private fun editarM3u(actual: Lista?) {
@@ -162,7 +174,7 @@ class MainActivity : AppCompatActivity() {
                 actual?.id ?: UUID.randomUUID().toString(),
                 nombre.text.toString().trim().ifEmpty { "Lista M3U" }, "m3u",
                 url = u, epg = epg.text.toString().trim(),
-                agente = Fuente.AGENTES[agente.selectedItemPosition].second,
+                agente = agente(),
             )
             if (actual == null || actual.url != l.url || actual.epg != l.epg || actual.agente != l.agente) Datos.borrarCache(this, l.id)
             Almacen.guardarLista(this, l)

@@ -73,5 +73,13 @@
             android:id="@+id/s_agente"
             android:layout_width="match_parent"
             android:layout_height="48dp" />
+
+        <EditText
+            android:id="@+id/e_agente"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Otro User-Agent (solo si eliges «Otro»)"
+            android:inputType="text"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

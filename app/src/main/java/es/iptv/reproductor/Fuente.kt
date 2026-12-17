@@ -23,6 +23,7 @@ object Fuente {
         "Reproductor IPTV" to "ReproductorIPTV/1.0",
         "Navegador (Chrome)" to "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
         "OkHttp (genérico de Android)" to "okhttp/4.12.0",
+        "Otro (escríbelo abajo)" to "*",
     )
 
     fun agente(l: Lista): String = l.agente.ifBlank { AGENTE }
@@ -54,6 +55,7 @@ object Fuente {
             con.readTimeout = 90000
             con.instanceFollowRedirects = false
             con.setRequestProperty("User-Agent", agente)
+            con.setRequestProperty("Accept", "*/*")
             val codigo = con.responseCode
             if (codigo in 300..399) {
                 val destino = con.getHeaderField("Location") ?: throw Exception("Redirección sin destino")
@@ -61,18 +63,34 @@ object Fuente {
                 con.disconnect()
             } else {
                 if (codigo != 200) {
+                    val detalle = detalleError(con, url, agente)
                     con.disconnect()
                     if (codigo == 403) throw Exception(
                         "El servidor ha denegado el acceso (error 403).\n\n" +
-                            "• Puede que el proveedor te haya bloqueado un rato por muchas peticiones seguidas: espera o reinicia el router.\n" +
-                            "• O que no acepte esta app: en Opciones de la lista → Editar datos, cambia «Identificarse como» (prueba VLC)."
+                            "Prueba otra opción en Opciones de la lista → Editar datos → «Identificarse como».\n\n" + detalle
                     )
-                    throw Exception("El servidor respondió con el código $codigo")
+                    throw Exception("El servidor respondió con el código $codigo.\n\n$detalle")
                 }
                 return con.inputStream.use { it.readBytes() }
             }
         }
         throw Exception("Demasiadas redirecciones")
+    }
+
+    /** Datos para diagnosticar un error, sin mostrar el usuario ni la contraseña. */
+    private fun detalleError(con: HttpURLConnection, url: String, agente: String): String {
+        val u = try { URL(url) } catch (e: Exception) { null }
+        val ruta = (u?.path ?: "") + (u?.query?.let { q -> "?" + q.replace(Regex("(username|password)=[^&]*"), "$1=***") } ?: "")
+        val cuerpo = try {
+            (con.errorStream ?: con.inputStream)?.use { String(it.readBytes().take(600).toByteArray(), Charsets.UTF_8) }.orEmpty()
+        } catch (e: Exception) { "" }
+        val texto = cuerpo.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().take(200)
+        return "Detalles para soporte:\n" +
+            "Servidor: ${u?.host ?: "?"}:${u?.port?.takeIf { it > 0 } ?: u?.defaultPort ?: "?"}\n" +
+            "Petición: ${ruta.replace(Regex("/live/[^/]+/[^/]+/"), "/live/***/***/")}\n" +
+            "Responde: ${con.getHeaderField("Server") ?: "?"}\n" +
+            "Identificado como: $agente" +
+            (if (texto.isNotEmpty()) "\nMensaje: $texto" else "")
     }
 
     fun leer(direccion: String, agente: String = AGENTE): String = String(leerBytes(direccion, agente), Charsets.UTF_8)
