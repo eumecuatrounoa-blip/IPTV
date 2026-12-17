@@ -90,10 +90,18 @@ class InicioActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         Actualizador.comprobarSiToca(this)
+        // Una vez al día, con la app en el menú, se vuelve a buscar la versión más estable de cada canal.
+        // (Sin repintar: cada pantalla se actualiza sola la próxima vez que se muestra.)
+        if (::lista.isInitialized && Almacen.lista(this, lista.id) != null) Comprobador.automatico(this, lista) {}
         if (::lista.isInitialized && Almacen.lista(this, lista.id) == null) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Comprobador.pararAutomatico()   // al abrir un canal o salir, no se sigue probando
     }
 
     private fun marcar() = entradas.forEach { (k, v) -> v.isSelected = k == actual }

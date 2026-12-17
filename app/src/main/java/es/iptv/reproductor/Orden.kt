@@ -200,46 +200,92 @@ object Comprobador {
     fun elegirEstables(a: Activity, l: Lista, alAcabar: () -> Unit) {
         val grupos = Orden.candidatas(Datos.items("tv"))
         if (grupos.isEmpty()) {
-            Dialogos.error(a, "Generalistas", "No he encontrado en esta lista ningún canal de los diales de Movistar Plus+ por su nombre. Puedes fijar cualquier canal manteniéndolo pulsado.")
+            Dialogos.error(a, "Canales", "No he encontrado en esta lista ningún canal de los diales de Movistar Plus+ por su nombre. Puedes fijar cualquier canal manteniéndolo pulsado.")
             return
         }
         val pruebas = grupos.take(Orden.cuantosProbar(grupos, Datos.items("tv"))).sumOf { if (it.size > 1) it.size else 0 }
-        val espera = Dialogos.progreso(a, "Buscando la versión más estable de cada cadena…")
+        val espera = Dialogos.progreso(a, "Buscando la versión más estable de cada canal…")
         val principal = Handler(Looper.getMainLooper())
         Thread {
-            var hechas = 0
-            val aProbar = Orden.cuantosProbar(grupos, Datos.items("tv"))
-            val elegidos = grupos.mapIndexed { gi, cands ->
-                if (cands.size == 1 || gi >= aProbar) return@mapIndexed cands[0]
-                // De las versiones que emiten, la de mejor calidad estable (HD antes que SD, FHD o 4K);
-                // a igualdad, la que responde más rápido.
-                val buenas = ArrayList<Pair<Item, Long>>()
-                for (c in cands) {
-                    val t0 = System.nanoTime()
-                    val ok = funciona(l, c)
-                    val ms = (System.nanoTime() - t0) / 1_000_000
-                    if (ok) buenas.add(c to ms)
-                    hechas++
-                    if (l.tipo == "xtream") Thread.sleep(1200)
-                }
-                buenas.minWithOrNull(compareBy<Pair<Item, Long>>({ Orden.rango(it.first.nombre) }, { it.second }))?.first ?: cands[0]
-            }
+            val elegidos = calcular(l, grupos, AtomicBoolean(false)) ?: return@Thread
             principal.post {
                 if (a.isDestroyed) return@post
                 espera.dismiss()
-                val todasCand = grupos.flatten().map { it.id }.toSet()
-                val otrosFijos = (Almacen.fijos(a, l.id) ?: mutableListOf()).filter { it !in todasCand }
-                Almacen.guardarFijos(a, l.id, elegidos.map { it.id } + otrosFijos)
-                val oc = Almacen.ocultos(a, l.id, "tv", "c")
-                oc.addAll(todasCand - elegidos.map { it.id }.toSet())
-                oc.removeAll(elegidos.map { it.id }.toSet())
-                Almacen.guardarOcultos(a, l.id, "tv", "c", oc)
+                aplicar(a, l, grupos, elegidos)
                 alAcabar()
                 Dialogos.error(a, "Canales ordenados", "Orden de los diales de Movistar Plus+, una versión de cada canal ($pruebas versiones probadas en los primeros diales). Los primeros:\n\n" +
                     elegidos.take(12).joinToString("\n") { "• " + it.nombre } +
-                    "\n\nLas otras versiones quedan ocultas (puedes mostrarlas en Ajustes → Ocultar grupos y canales).")
+                    "\n\nLas otras versiones quedan ocultas (puedes mostrarlas en Ajustes → Ocultar grupos y canales). La app repite esta prueba sola una vez al día.")
             }
         }.start()
+    }
+
+    /** Elige la mejor versión de cada canal. null si se canceló a medias. Bloquea: fuera del hilo principal. */
+    private fun calcular(l: Lista, grupos: List<List<Item>>, cancelado: AtomicBoolean): List<Item>? {
+        val aProbar = Orden.cuantosProbar(grupos, Datos.items("tv"))
+        val elegidos = ArrayList<Item>()
+        grupos.forEachIndexed { gi, cands ->
+            if (cands.size == 1 || gi >= aProbar) { elegidos.add(cands[0]); return@forEachIndexed }
+            // De las versiones que emiten, la de mejor calidad estable (HD antes que SD, FHD o 4K);
+            // a igualdad, la que responde más rápido.
+            val buenas = ArrayList<Pair<Item, Long>>()
+            for (c in cands) {
+                if (cancelado.get()) return null
+                val t0 = System.nanoTime()
+                val ok = funciona(l, c)
+                val ms = (System.nanoTime() - t0) / 1_000_000
+                if (ok) buenas.add(c to ms)
+                if (l.tipo == "xtream") Thread.sleep(1200)
+            }
+            elegidos.add(buenas.minWithOrNull(compareBy<Pair<Item, Long>>({ Orden.rango(it.first.nombre) }, { it.second }))?.first ?: cands[0])
+        }
+        return elegidos
+    }
+
+    /** Guarda el orden (una versión por canal) y oculta las demás versiones. */
+    private fun aplicar(c: android.content.Context, l: Lista, grupos: List<List<Item>>, elegidos: List<Item>) {
+        val todasCand = grupos.flatten().map { it.id }.toSet()
+        val idsElegidos = elegidos.map { it.id }.toSet()
+        val otrosFijos = (Almacen.fijos(c, l.id) ?: mutableListOf()).filter { it !in todasCand }
+        Almacen.guardarFijos(c, l.id, elegidos.map { it.id } + otrosFijos)
+        val oc = Almacen.ocultos(c, l.id, "tv", "c")
+        oc.addAll(todasCand - idsElegidos)
+        oc.removeAll(idsElegidos)
+        Almacen.guardarOcultos(c, l.id, "tv", "c", oc)
+        c.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE).edit()
+            .putLong("estables_${l.id}", System.currentTimeMillis()).apply()
+    }
+
+    private var enMarcha: AtomicBoolean? = null
+
+    /**
+     * Repite la prueba sola, sin avisos, si hace más de un día de la última. Solo con la app en el menú:
+     * al abrir un canal se cancela (stopAutomatico), para no gastar la conexión que se está viendo.
+     */
+    fun automatico(a: Activity, l: Lista, alAcabar: () -> Unit) {
+        val prefs = a.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - prefs.getLong("estables_${l.id}", 0) < 24 * 3600 * 1000L) return
+        if (enMarcha != null || !Datos.tiene(l.id, "tv")) return
+        val grupos = Orden.candidatas(Datos.items("tv"))
+        if (grupos.isEmpty()) return
+        val cancelado = AtomicBoolean(false)
+        enMarcha = cancelado
+        val ctx = a.applicationContext
+        val principal = Handler(Looper.getMainLooper())
+        Thread {
+            val elegidos = calcular(l, grupos, cancelado)
+            principal.post {
+                enMarcha = null
+                if (elegidos == null || cancelado.get()) return@post
+                aplicar(ctx, l, grupos, elegidos)
+                if (!a.isDestroyed) alAcabar()
+            }
+        }.start()
+    }
+
+    fun pararAutomatico() {
+        enMarcha?.set(true)
+        enMarcha = null
     }
 
     private fun resultado(a: Activity, l: Lista, total: Int, fallan: List<Item>, alAcabar: () -> Unit) {

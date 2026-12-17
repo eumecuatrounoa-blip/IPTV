@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 /** Canales en directo por grupo, con logo, programa actual y progreso. */
+private const val GRUPOS = "#grupos"
+
 class DirectoFragment : Fragment() {
 
     private lateinit var chips: ChipAdapter
@@ -42,7 +44,8 @@ class DirectoFragment : Fragment() {
         v.findViewById<TextView>(R.id.titulo).text = "Directo"
         vacio = v.findViewById(R.id.vacio)
         reloj = v.findViewById(R.id.reloj)
-        chips = ChipAdapter { g -> grupo = g.id; pintar() }
+        // Solo dos botones: "Todos" (los canales ordenados) y "Grupos", que abre la lista de grupos aparte.
+        chips = ChipAdapter { g -> if (g.id == GRUPOS) elegirGrupo() else { grupo = g.id; pintar() } }
         v.findViewById<RecyclerView>(R.id.chips).apply {
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
             adapter = chips
@@ -75,11 +78,22 @@ class DirectoFragment : Fragment() {
     private fun pintar() {
         val a = ini
         visto = Almacen.version
-        val gs = listOf(Grupo("*", "Todos")) + Datos.gruposVisibles(a, a.lista.id, "tv")
-        if (gs.none { it.id == grupo }) grupo = "*"
-        chips.mostrar(gs, grupo)
+        val visibles = Datos.gruposVisibles(a, a.lista.id, "tv")
+        val actual = visibles.firstOrNull { it.id == grupo }
+        if (actual == null) grupo = "*"
+        val etiqueta = if (actual == null) "Grupos  ▾" else actual.nombre + "  ▾"
+        chips.mostrar(listOf(Grupo("*", "Todos"), Grupo(GRUPOS, etiqueta)), if (actual == null) "*" else GRUPOS)
         canales.mostrar(Datos.visibles(a, a.lista.id, "tv", grupo))
         vacio.visibility = if (canales.itemCount == 0) View.VISIBLE else View.GONE
+    }
+
+    /** Ventana con todos los grupos visibles; al elegir uno, se muestran sus canales. */
+    private fun elegirGrupo() {
+        val a = ini
+        val visibles = Datos.gruposVisibles(a, a.lista.id, "tv")
+        if (visibles.isEmpty()) { pintar(); return }
+        val d = Dialogos.menu(a, "Grupos", visibles.map { it.nombre }) { i -> grupo = visibles[i].id; if (isAdded) pintar() }
+        d.setOnDismissListener { if (isAdded) pintar() }
     }
 
     private fun reproducir(pos: Int) {
