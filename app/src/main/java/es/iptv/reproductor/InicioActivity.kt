@@ -22,6 +22,9 @@ class InicioActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         lista = Almacen.lista(this, intent.getStringExtra("lista")) ?: run { finish(); return }
         setContentView(R.layout.activity_inicio)
+        Almacen.guardarUltimaLista(this, lista.id)
+        // El aviso de versión nueva se muestra aquí, que es la pantalla con la que arranca la app.
+        if (savedInstanceState == null) Actualizador.comprobarSiToca(this)
         menu = findViewById(R.id.menu)
 
         val opciones = mutableListOf(

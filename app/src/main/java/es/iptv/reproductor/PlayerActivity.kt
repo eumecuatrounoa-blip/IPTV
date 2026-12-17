@@ -206,6 +206,7 @@ class PlayerActivity : AppCompatActivity() {
     /** Al empezar un canal: barra de información. En películas y episodios: el título arriba. */
     private fun presentar(i: Int) {
         val item = Datos.reproduccion.getOrNull(i) ?: return
+        Almacen.guardarUltimo(this, lista.id, sec, item.id)
         if (sec != "tv") { mostrarRotulo(item.nombre); return }
         bCanal.text = "${i + 1}  ${item.nombre}"
         Ui.logo(bLogo, bInicial, item.logo, item.nombre)

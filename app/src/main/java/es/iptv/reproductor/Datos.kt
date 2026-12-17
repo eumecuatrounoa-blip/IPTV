@@ -98,6 +98,21 @@ object Almacen {
         Datos.borrarCache(c, id)
     }
 
+    /** Última lista abierta y último contenido reproducido (para abrir la app donde se dejó). */
+    fun guardarUltimaLista(c: Context, id: String) = p(c).edit().putString("ultima_lista", id).apply()
+    fun ultimaLista(c: Context): String? = p(c).getString("ultima_lista", null)
+
+    fun guardarUltimo(c: Context, listaId: String, sec: String, itemId: String) =
+        p(c).edit().putString("ultimo_lista", listaId).putString("ultimo_sec", sec).putString("ultimo_item", itemId).apply()
+
+    /** (lista, sección, elemento) de lo último que se reprodujo, o null. */
+    fun ultimo(c: Context): Triple<String, String, String>? {
+        val l = p(c).getString("ultimo_lista", null) ?: return null
+        val s = p(c).getString("ultimo_sec", null) ?: return null
+        val i = p(c).getString("ultimo_item", null) ?: return null
+        return Triple(l, s, i)
+    }
+
     /** Canales fijados arriba, en su orden. null si aún no se han preparado para esta lista. */
     fun fijos(c: Context, id: String): MutableList<String>? {
         val t = p(c).getString("fx_$id", null) ?: return null

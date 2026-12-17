@@ -35,7 +35,32 @@ class MainActivity : AppCompatActivity() {
             text = "Versión 1.${BuildConfig.VERSION_CODE}  ·  Buscar actualizaciones"
             setOnClickListener { Actualizador.comprobar(this@MainActivity, avisarSiNoHay = true) }
         }
-        Actualizador.comprobarSiToca(this)
+        if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN) arrancarDondeSeDejo()
+    }
+
+    /**
+     * Al abrir la app no se muestran las listas: si lo último fue un canal, vuelve a ponerse;
+     * si fue una película o una serie (o no hay nada), se abre el menú principal de la última lista.
+     * "Ajustes → Cambiar de lista" vuelve aquí.
+     */
+    private fun arrancarDondeSeDejo() {
+        val listas = Almacen.listas(this)
+        if (listas.isEmpty()) return
+        val l = listas.find { it.id == Almacen.ultimaLista(this) } ?: listas.first()
+        val inicio = Intent(this, InicioActivity::class.java).putExtra("lista", l.id)
+        val ult = Almacen.ultimo(this)
+        if (ult != null && ult.first == l.id && ult.second == "tv" && Datos.cargar(this, l.id, "tv")) {
+            val canales = Datos.visibles(this, l.id, "tv")
+            val i = canales.indexOfFirst { it.id == ult.third }
+            if (i >= 0) {
+                Datos.reproduccion = canales
+                val ver = Intent(this, PlayerActivity::class.java).putExtra("seccion", "tv").putExtra("indice", i)
+                // Al salir del canal se llega al menú principal de la lista, no a "Mis listas".
+                startActivities(arrayOf(inicio, ver))
+                return
+            }
+        }
+        startActivity(inicio)
     }
 
     override fun onResume() {
