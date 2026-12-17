@@ -47,17 +47,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun anadir() {
         AlertDialog.Builder(this).setTitle("Añadir lista")
-            .setItems(arrayOf("Cuenta Xtream (usuario y contraseña)", "Lista M3U (enlace)", "TDT España (canales gratis)")) { _, i ->
-                when (i) {
-                    0 -> editarXtream(null)
-                    1 -> editarM3u(null)
-                    2 -> {
-                        val l = Lista(UUID.randomUUID().toString(), "TDT España", "m3u", url = Almacen.TDT_LISTA, epg = Almacen.TDT_GUIA)
-                        Almacen.guardarLista(this, l)
-                        refrescar()
-                        abrir(l.id)
-                    }
-                }
+            .setItems(arrayOf("Cuenta Xtream (usuario y contraseña)", "Lista M3U (enlace)")) { _, i ->
+                if (i == 0) editarXtream(null) else editarM3u(null)
             }.show()
     }
 

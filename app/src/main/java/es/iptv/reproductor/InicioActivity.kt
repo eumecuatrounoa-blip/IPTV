@@ -78,18 +78,33 @@ class InicioActivity : AppCompatActivity() {
 
     private fun ajustes() {
         AlertDialog.Builder(this).setTitle(lista.nombre)
-            .setItems(arrayOf("Ocultar grupos y canales", "Actualizar la lista", "Cambiar de lista")) { _, i ->
+            .setItems(arrayOf("Comprobar qué canales funcionan", "Ocultar grupos y canales", "Poner las generalistas primero", "Actualizar la lista", "Cambiar de lista")) { _, i ->
                 when (i) {
-                    0 -> organizar()
-                    1 -> {
+                    0 -> Carga.asegurar(this, lista, "tv") { Comprobador.comprobarTodos(this, lista) { repintar() } }
+                    1 -> organizar()
+                    2 -> Carga.asegurar(this, lista, "tv") {
+                        val principales = Orden.principales(Datos.items("tv"))
+                        val otros = (Almacen.fijos(this, lista.id) ?: mutableListOf()).filter { it !in principales }
+                        Almacen.guardarFijos(this, lista.id, principales + otros)
+                        repintar()
+                        Dialogos.error(this, "Orden", if (principales.isEmpty()) "No he encontrado las cadenas generalistas por su nombre en esta lista. Puedes fijar cualquier canal manteniéndolo pulsado." else "Listo: La 1, La 2, Antena 3, Cuatro, Telecinco y laSexta van primero (las que hay en la lista).")
+                    }
+                    3 -> {
                         Datos.borrarCache(this, lista.id)
                         val v = actual
                         actual = ""
                         elegir(v.ifEmpty { "directo" })
                     }
-                    2 -> finish()
+                    4 -> finish()
                 }
             }.show()
+    }
+
+    /** Vuelve a pintar la pantalla abierta tras ocultar o reordenar. */
+    private fun repintar() {
+        val v = actual
+        actual = ""
+        elegir(v.ifEmpty { "directo" })
     }
 
     private fun organizar() {

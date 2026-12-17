@@ -47,7 +47,7 @@ class DirectoFragment : Fragment() {
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
             adapter = chips
         }
-        canales = CanalAdapter(a, a.lista, false, { pos -> reproducir(pos) }, { pos -> Dialogos.guia(a, a.lista, canales.items[pos]) })
+        canales = CanalAdapter(a, a.lista, false, { pos -> reproducir(pos) }, { pos -> Orden.opcionesCanal(a, a.lista, canales.items[pos]) { if (isAdded) pintar() } })
         v.findViewById<RecyclerView>(R.id.lista).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = canales

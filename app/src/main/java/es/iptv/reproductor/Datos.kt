@@ -48,9 +48,6 @@ object Secciones {
 
 /** Listas guardadas y lo que está oculto, en las preferencias del dispositivo. */
 object Almacen {
-    const val TDT_LISTA = "https://www.tdtchannels.com/lists/tv.m3u8"
-    const val TDT_GUIA = "https://www.tdtchannels.com/epg/TV.xml.gz"
-
     /** Sube cada vez que cambia lo oculto o se descarga algo: las pantallas saben si deben repintarse. */
     @Volatile var version = 0
 
@@ -92,9 +89,21 @@ object Almacen {
     fun borrarLista(c: Context, id: String) {
         guardarListas(c, listas(c).filter { it.id != id })
         val e = p(c).edit()
-        p(c).all.keys.filter { it.startsWith("og_${id}_") || it.startsWith("oc_${id}_") }.forEach { e.remove(it) }
+        p(c).all.keys.filter { it.startsWith("og_${id}_") || it.startsWith("oc_${id}_") || it == "fx_$id" }.forEach { e.remove(it) }
         e.apply()
         Datos.borrarCache(c, id)
+    }
+
+    /** Canales fijados arriba, en su orden. null si aún no se han preparado para esta lista. */
+    fun fijos(c: Context, id: String): MutableList<String>? {
+        val t = p(c).getString("fx_$id", null) ?: return null
+        val a = JSONArray(t)
+        return (0 until a.length()).map { a.getString(it) }.toMutableList()
+    }
+
+    fun guardarFijos(c: Context, id: String, l: List<String>) {
+        p(c).edit().putString("fx_$id", JSONArray(l).toString()).apply()
+        version++
     }
 
     /** que: "g" grupos, "c" elementos. */
@@ -190,9 +199,15 @@ object Datos {
     fun visibles(c: Context, listaId: String, sec: String, grupoId: String? = null): List<Item> {
         val og = Almacen.ocultos(c, listaId, sec, "g")
         val oc = Almacen.ocultos(c, listaId, sec, "c")
-        return items(sec).filter {
+        val lista = items(sec).filter {
             it.id !in oc && it.grupoId !in og && (grupoId == null || grupoId == "*" || it.grupoId == grupoId)
         }
+        if (sec != "tv") return lista
+        // Primero los fijados (al principio, las generalistas); el resto, en el orden de la lista.
+        val fijos = Almacen.fijos(c, listaId) ?: Orden.principales(items(sec)).also { Almacen.guardarFijos(c, listaId, it) }
+        if (fijos.isEmpty()) return lista
+        val puesto = fijos.withIndex().associate { it.value to it.index }
+        return lista.sortedBy { puesto[it.id] ?: Int.MAX_VALUE }
     }
 
     /** Para buscar sin importar mayúsculas ni tildes. */
