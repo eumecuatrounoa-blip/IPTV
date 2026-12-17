@@ -32,9 +32,12 @@ object Ui {
     }
 
     /** Agranda un poco lo que tiene el foco del mando. */
+    /** Al recibir el foco, la tarjeta crece un poco y se eleva con sombra, como en las teles modernas. */
     fun zoomAlFoco(v: View, escala: Float = 1.05f) {
+        val alto = v.resources.displayMetrics.density * 14
         v.setOnFocusChangeListener { x, foco ->
-            x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f).setDuration(120).start()
+            x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f)
+                .translationZ(if (foco) alto else 0f).setDuration(150).start()
         }
     }
 
@@ -121,6 +124,7 @@ class CanalAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_canal, parent, false))
+        Ui.zoomAlFoco(h.zona, if (compacto) 1.02f else 1.03f)
         h.bloqueSig.visibility = if (ancho && !compacto) View.VISIBLE else View.GONE
         if (compacto) h.ahora.maxLines = 1
         return h
@@ -185,13 +189,14 @@ class PosterAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapter
         val logo: ImageView = v.findViewById(R.id.logo)
         val inicial: TextView = v.findViewById(R.id.inicial)
         val titulo: TextView = v.findViewById(R.id.titulo)
+        val nota: TextView = v.findViewById(R.id.nota)
     }
 
     override fun getItemCount() = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_poster, parent, false))
-        Ui.zoomAlFoco(h.zona, 1.07f)
+        Ui.zoomAlFoco(h.zona, 1.1f)
         return h
     }
 
@@ -199,6 +204,8 @@ class PosterAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapter
         val it = items[position]
         h.titulo.text = it.nombre
         Ui.logo(h.logo, h.inicial, it.logo, it.nombre, cartel = true)
+        h.nota.visibility = if (it.nota > 0f) View.VISIBLE else View.GONE
+        h.nota.text = "★ " + String.format("%.1f", it.nota)
         h.zona.setOnClickListener {
             val p = h.bindingAdapterPosition
             if (p != RecyclerView.NO_POSITION) alPulsar(items[p])

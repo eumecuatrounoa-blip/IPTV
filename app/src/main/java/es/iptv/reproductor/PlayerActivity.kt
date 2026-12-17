@@ -31,7 +31,7 @@ import androidx.recyclerview.widget.RecyclerView
 /**
  * Reproductor a pantalla completa.
  * TV: barra de información abajo (logo, programa, progreso, siguiente) y panel de canales a la izquierda.
- *   Mando: arriba/abajo o CH+/CH- cambian de canal, OK muestra la información, izquierda abre los canales.
+ *   Mando: arriba (o CH+) = canal siguiente, abajo (o CH-) = anterior, OK muestra la información, izquierda abre los canales.
  *   Táctil: toca la imagen para ver la información y los botones Canales y Guía.
  * Películas y episodios: controles normales de avance y retroceso.
  */
@@ -101,7 +101,18 @@ class PlayerActivity : AppCompatActivity() {
             pLista.adapter = adaptador
             pLista.itemAnimator = null
         } else {
+            // Películas y episodios: controles completos (pausa, barra para avanzar, ±10 s, siguiente episodio).
             vista.useController = true
+            vista.controllerAutoShow = true
+            vista.controllerHideOnTouch = true
+            vista.controllerShowTimeoutMs = 4000
+            vista.setShowRewindButton(true)
+            vista.setShowFastForwardButton(true)
+            vista.setShowNextButton(sec == "episodio")
+            vista.setShowPreviousButton(sec == "episodio")
+            vista.isFocusable = true
+            vista.isFocusableInTouchMode = true
+            vista.requestFocus()
             toque.visibility = View.GONE
         }
 
@@ -189,6 +200,7 @@ class PlayerActivity : AppCompatActivity() {
         vista.player = p
         player = p
         presentar(p.currentMediaItemIndex)
+        if (sec != "tv") vista.showController()
     }
 
     /** Al empezar un canal: barra de información. En películas y episodios: el título arriba. */
@@ -275,14 +287,35 @@ class PlayerActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (::sec.isInitialized && sec == "tv" && event.action == KeyEvent.ACTION_DOWN && panel.visibility != View.VISIBLE) {
             when (event.keyCode) {
-                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_DPAD_UP -> { zapear(-1); return true }
-                KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_DPAD_DOWN -> { zapear(1); return true }
+                // Arriba / CH+ = canal siguiente; abajo / CH- = canal anterior.
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_DPAD_UP -> { zapear(1); return true }
+                KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_DPAD_DOWN -> { zapear(-1); return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { alternarBarra(); return true }
                 KeyEvent.KEYCODE_DPAD_LEFT -> { abrirPanel(); return true }
                 KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_MENU -> {
                     actualItem()?.let { Dialogos.guia(this, lista, it) }; return true
                 }
             }
+        }
+        if (::sec.isInitialized && sec != "tv" && event.action == KeyEvent.ACTION_DOWN) {
+            val p = player
+            val controlesVisibles = vista.isControllerFullyVisible
+            if (p != null) when (event.keyCode) {
+                // Mando con los controles ocultos: OK pausa/continúa, izquierda/derecha retroceden/avanzan 10 s.
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!controlesVisibles) {
+                    if (p.isPlaying) p.pause() else p.play(); vista.showController(); return true
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (!controlesVisibles) { p.seekTo(maxOf(0, p.currentPosition - 10000)); vista.showController(); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!controlesVisibles) { p.seekTo(p.currentPosition + 10000); vista.showController(); return true }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!controlesVisibles) { vista.showController(); return true }
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (p.isPlaying) p.pause() else p.play(); vista.showController(); return true }
+                KeyEvent.KEYCODE_MEDIA_PLAY -> { p.play(); return true }
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> { p.pause(); vista.showController(); return true }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> { p.seekTo(maxOf(0, p.currentPosition - 30000)); vista.showController(); return true }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { p.seekTo(p.currentPosition + 30000); vista.showController(); return true }
+            }
+            // Con los controles a la vista, el mando se mueve por ellos.
+            if (vista.dispatchKeyEvent(event)) return true
         }
         return super.dispatchKeyEvent(event)
     }

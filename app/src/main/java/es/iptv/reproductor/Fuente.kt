@@ -140,7 +140,10 @@ object Fuente {
             val ext = if (sec == "pelis") o.optString("container_extension", "mp4") else ""
             val epg = if (sec == "tv" && !o.isNull("epg_channel_id")) o.optString("epg_channel_id") else ""
             val logo = if (sec == "series") o.optString("cover") else o.optString("stream_icon")
-            items.add(Item(id, o.optString("name", "Sin título"), g, epg = epg, ext = ext, logo = if (logo == "null") "" else logo))
+            val nota = if (sec == "tv") 0f else
+                o.optString("rating").replace(",", ".").toFloatOrNull()?.takeIf { it > 0f }
+                    ?: o.optString("rating_5based").replace(",", ".").toFloatOrNull()?.times(2) ?: 0f
+            items.add(Item(id, o.optString("name", "Sin título"), g, epg = epg, ext = ext, logo = if (logo == "null") "" else logo, nota = nota.coerceIn(0f, 10f)))
         }
         if (sinGrupo) grupos.add(Grupo("", "Sin grupo"))
         return Contenido(grupos, items)

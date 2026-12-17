@@ -169,7 +169,7 @@ class FilasGuiaAdapter(
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             textSize = 13f
-            setTextColor(ContextCompat.getColor(act, R.color.texto))
+            setTextColor(ContextCompat.getColorStateList(act, R.color.texto_pastilla))
             setPadding(act.dp(8), act.dp(4), act.dp(8), act.dp(4))
             gravity = Gravity.CENTER_VERTICAL
             background = act.getDrawable(R.drawable.programa_bg)

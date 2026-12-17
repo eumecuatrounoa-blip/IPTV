@@ -2,6 +2,8 @@ package es.iptv.reproductor
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -12,14 +14,24 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
-/** Busca a la vez en canales, películas y series (sin importar tildes). */
+/**
+ * Busca a la vez en canales, películas y series mientras se escribe (sin importar tildes ni mayúsculas).
+ * La búsqueda va en segundo plano para que el teclado no se trabe con listas muy grandes.
+ */
 class BuscarFragment : Fragment() {
 
     private lateinit var campo: EditText
     private lateinit var aviso: TextView
     private lateinit var adaptador: FilaAdapter
     private var resultados: List<Pair<String, Item>> = emptyList()
+    private val tiempo = Handler(Looper.getMainLooper())
+    private val hilo = Executors.newSingleThreadExecutor()
+    private val turno = AtomicInteger(0)
+    private var listo = false
+    private val lanzar = Runnable { buscar() }
 
     private val ini get() = requireActivity() as InicioActivity
 
@@ -35,42 +47,81 @@ class BuscarFragment : Fragment() {
         v.findViewById<RecyclerView>(R.id.lista).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = adaptador
+            itemAnimator = null
         }
         campo.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(t: CharSequence?, x: Int, y: Int, z: Int) {}
             override fun onTextChanged(t: CharSequence?, x: Int, y: Int, z: Int) {}
-            override fun afterTextChanged(t: Editable?) = buscar()
+            override fun afterTextChanged(t: Editable?) {
+                // Espera un instante entre pulsaciones para no buscar en cada letra si se escribe rápido.
+                tiempo.removeCallbacks(lanzar)
+                tiempo.postDelayed(lanzar, 180)
+            }
         })
-        // Se aseguran todas las secciones una tras otra, para buscar en todo.
+        aviso.text = "Preparando la búsqueda…"
+        // Se cargan todas las secciones una tras otra, para buscar en todo.
         Carga.asegurar(a, a.lista, "tv") {
             if (a.lista.tipo == "xtream") {
-                Carga.asegurar(a, a.lista, "pelis") { Carga.asegurar(a, a.lista, "series") { if (isAdded) buscar() } }
-            } else if (isAdded) buscar()
+                Carga.asegurar(a, a.lista, "pelis") { Carga.asegurar(a, a.lista, "series") { preparado() } }
+            } else preparado()
         }
     }
 
+    private fun preparado() {
+        if (!isAdded) return
+        listo = true
+        aviso.text = "Escribe el nombre de un canal, una película o una serie."
+        if (campo.text.isNotEmpty()) buscar()
+    }
+
+    override fun onDestroyView() {
+        tiempo.removeCallbacks(lanzar)
+        super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        hilo.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun buscar() {
+        if (!isAdded || !listo) return
         val a = ini
         val q = Datos.normalizar(campo.text.toString())
-        if (q.length < 2) {
+        val mio = turno.incrementAndGet()
+        if (q.isEmpty()) {
             resultados = emptyList()
             adaptador.mostrar(emptyList())
-            aviso.text = "Escribe al menos 2 letras."
+            aviso.text = "Escribe el nombre de un canal, una película o una serie."
             return
         }
+        val listaId = a.lista.id
         val secs = if (a.lista.tipo == "xtream") listOf("tv", "pelis", "series") else listOf("tv")
-        val r = ArrayList<Pair<String, Item>>()
-        secs.forEach { sec ->
-            if (!Datos.tiene(a.lista.id, sec)) return@forEach
-            Datos.visibles(a, a.lista.id, sec).filter { Datos.normalizar(it.nombre).contains(q) }.take(100).forEach { r.add(sec to it) }
+        val contexto = a.applicationContext
+        hilo.execute {
+            val r = ArrayList<Pair<String, Item>>()
+            for (sec in secs) {
+                if (turno.get() != mio) return@execute
+                if (!Datos.tiene(listaId, sec)) continue
+                val nombres = Datos.nombresNormalizados(sec)
+                val hallados = Datos.visibles(contexto, listaId, sec).filter { nombres[it.id]?.contains(q) == true }
+                // Primero los que empiezan por lo escrito; después, los que lo contienen.
+                val ordenados = hallados.sortedBy { if (nombres[it.id]?.startsWith(q) == true) 0 else 1 }
+                ordenados.take(150).forEach { r.add(sec to it) }
+            }
+            val nombresGrupo = secs.associateWith { sec -> Datos.grupos(sec).associate { it.id to it.nombre } }
+            val filas = r.map { (sec, it) ->
+                val tipo = when (sec) { "pelis" -> "Película"; "series" -> "Serie"; else -> "Canal" }
+                val nota = if (it.nota > 0f) "  ·  ★ " + String.format("%.1f", it.nota) else ""
+                Fila(sec + "|" + it.id, it.nombre, tipo + " · " + (nombresGrupo[sec]?.get(it.grupoId) ?: "") + nota)
+            }
+            tiempo.post {
+                if (!isAdded || turno.get() != mio) return@post
+                resultados = r
+                adaptador.mostrar(filas)
+                aviso.text = if (r.isEmpty()) "Sin resultados para «${campo.text}»." else "${r.size} resultados"
+            }
         }
-        resultados = r
-        val nombresGrupo = secs.associateWith { sec -> Datos.grupos(sec).associate { it.id to it.nombre } }
-        adaptador.mostrar(r.map { (sec, it) ->
-            val tipo = when (sec) { "pelis" -> "Película"; "series" -> "Serie"; else -> "Canal" }
-            Fila(sec + "|" + it.id, it.nombre, tipo + " · " + (nombresGrupo[sec]?.get(it.grupoId) ?: ""))
-        })
-        aviso.text = if (r.isEmpty()) "Sin resultados." else "${r.size} resultados"
     }
 
     private fun abrir(pos: Int) {

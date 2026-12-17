@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fondo">#0B0F17</color>
-    <color name="superficie">#151B26</color>
-    <color name="superficie2">#1E2633</color>
-    <color name="foco">#26335A</color>
+    <!-- Paleta oscura de estilo televisión: grises neutros, foco blanco y azul para lo seleccionado -->
+    <color name="fondo">#0E0E10</color>
+    <color name="fondo_arriba">#232327</color>
+    <color name="superficie">#1C1C1E</color>
+    <color name="superficie2">#2C2C2E</color>
+    <color name="foco">#3A3A3C</color>
     <color name="texto">#FFFFFF</color>
-    <color name="suave">#9AA4B5</color>
-    <color name="acento">#6C7BFF</color>
-    <color name="directo">#FF4D6D</color>
-    <color name="pista">#2C3546</color>
+    <color name="suave">#8E8E93</color>
+    <color name="acento">#0A84FF</color>
+    <color name="directo">#FF453A</color>
+    <color name="pista">#48484A</color>
     <color name="icono_fondo">#1E2A3A</color>
 </resources>

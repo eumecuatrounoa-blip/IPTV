@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Orden de los canales: los "fijados" van primero; al principio, las cadenas generalistas. */
 object Orden {
-    /** Por orden: La 1, La 2, Antena 3, Cuatro, Telecinco, laSexta. Primero se busca el nombre exacto. */
+    /** Por orden: La 1, La 2, Antena 3, Cuatro, Telecinco, laSexta, 7 Región de Murcia y 24 Horas. Primero se busca el nombre exacto. */
     private val PRINCIPALES = listOf(
         listOf("la 1", "la1", "tve 1", "tve1", "tve la 1", "tve"),
         listOf("la 2", "la2", "tve 2", "tve2", "tve la 2"),
@@ -24,6 +24,10 @@ object Orden {
         listOf("cuatro"),
         listOf("telecinco", "tele 5", "tele5"),
         listOf("la sexta", "lasexta", "sexta"),
+        // 7 Región de Murcia ("7RM", "La 7", "7TV Región de Murcia"…)
+        listOf("7rm", "7 rm", "la 7", "la7", "7tv", "7", "7 region de murcia", "7tv region de murcia", "la 7 region de murcia", "7 murcia"),
+        // Canal 24 Horas de TVE
+        listOf("24h", "24 h", "24 horas", "canal 24 horas", "canal 24h", "tve 24h", "tve 24 horas", "24h tve", "la 24h"),
     )
     private val ETIQUETAS = setOf(
         "es", "esp", "spain", "espana", "hd", "fhd", "uhd", "sd", "4k", "8k", "hevc", "h265", "h264",
@@ -35,19 +39,39 @@ object Orden {
         Datos.normalizar(nombre).replace(Regex("[^a-z0-9]+"), " ").trim()
             .split(" ").filter { it.isNotEmpty() && it !in ETIQUETAS }.joinToString(" ")
 
-    /** Ids de las generalistas en la lista, en su orden (hasta 3 versiones de cada una: HD, SD…). */
-    fun principales(items: List<Item>): List<String> {
+    /**
+     * Estabilidad estimada por el nombre (menos es mejor): HD (720) primero, luego SD, FHD y 4K,
+     * que piden más conexión; las copias de reserva y HEVC (que algunos Fire TV no decodifican) al final.
+     */
+    fun rango(nombre: String): Int {
+        val t = Datos.normalizar(nombre).replace(Regex("[^a-z0-9]+"), " ").trim().split(" ").toSet()
+        var r = when {
+            "uhd" in t || "4k" in t || "8k" in t -> 3
+            "fhd" in t || "1080" in t || "1080p" in t -> 2
+            "hd" in t || "720" in t || "720p" in t -> 0
+            else -> 1
+        }
+        if (t.any { it in setOf("backup", "bk", "multi", "hevc", "h265") }) r += 5
+        return r
+    }
+
+    /** Todas las versiones de cada generalista (La 1, La 2…), cada grupo ordenado de más a menos estable. */
+    fun candidatas(items: List<Item>): List<List<Item>> {
         val limpios = items.map { it to limpiar(it.nombre) }
-        val salida = LinkedHashSet<String>()
-        PRINCIPALES.forEach { alias ->
+        return PRINCIPALES.mapNotNull { alias ->
             var hallados = limpios.filter { (_, n) -> n in alias }
             if (hallados.isEmpty()) {
                 hallados = limpios.filter { (_, n) -> alias.filter { it.length > 4 }.any { n.startsWith("$it ") } }
             }
-            hallados.take(3).forEach { salida.add(it.first.id) }
+            hallados.map { it.first }.sortedBy { rango(it.nombre) }.takeIf { it.isNotEmpty() }
         }
-        return salida.toList()
     }
+
+    /** Una versión de cada generalista, en su orden. */
+    fun principales(items: List<Item>): List<String> = candidatas(items).map { it.first().id }
+
+    /** Las demás versiones de las generalistas, que se ocultan para no repetir cadenas. */
+    fun duplicadas(items: List<Item>): List<String> = candidatas(items).flatMap { g -> g.drop(1).map { it.id } }
 
     /** Menú del canal (pulsación larga): guía, fijar arriba, subir, bajar u ocultar. */
     fun opcionesCanal(a: Activity, l: Lista, item: Item, alCambiar: () -> Unit) {
@@ -161,6 +185,53 @@ object Comprobador {
                 dialogo.dismiss()
                 if (cancelado.get()) return@post
                 resultado(a, l, canales.size, fallan.toList(), alAcabar)
+            }
+        }.start()
+    }
+
+    /**
+     * Prueba todas las versiones de cada generalista y se queda con la que responde y lo hace más rápido.
+     * Esa va entre las primeras; las demás versiones se ocultan.
+     */
+    fun elegirEstables(a: Activity, l: Lista, alAcabar: () -> Unit) {
+        val grupos = Orden.candidatas(Datos.items("tv"))
+        if (grupos.isEmpty()) {
+            Dialogos.error(a, "Generalistas", "No he encontrado La 1, La 2, Antena 3, Cuatro, Telecinco, laSexta, 7RM ni 24 Horas por su nombre en esta lista. Puedes fijar cualquier canal manteniéndolo pulsado.")
+            return
+        }
+        val pruebas = grupos.sumOf { if (it.size > 1) it.size else 0 }
+        val espera = Dialogos.progreso(a, "Buscando la versión más estable de cada cadena…")
+        val principal = Handler(Looper.getMainLooper())
+        Thread {
+            var hechas = 0
+            val elegidos = grupos.map { cands ->
+                if (cands.size == 1) return@map cands[0]
+                var mejor: Item? = null
+                var tMejor = Long.MAX_VALUE
+                for (c in cands) {
+                    val t0 = System.nanoTime()
+                    val ok = funciona(l, c)
+                    val ms = (System.nanoTime() - t0) / 1_000_000
+                    if (ok && ms < tMejor) { mejor = c; tMejor = ms }
+                    hechas++
+                    if (l.tipo == "xtream") Thread.sleep(1200)
+                }
+                mejor ?: cands[0]
+            }
+            principal.post {
+                if (a.isDestroyed) return@post
+                espera.dismiss()
+                val todasCand = grupos.flatten().map { it.id }.toSet()
+                val otrosFijos = (Almacen.fijos(a, l.id) ?: mutableListOf()).filter { it !in todasCand }
+                Almacen.guardarFijos(a, l.id, elegidos.map { it.id } + otrosFijos)
+                val oc = Almacen.ocultos(a, l.id, "tv", "c")
+                oc.addAll(todasCand - elegidos.map { it.id }.toSet())
+                oc.removeAll(elegidos.map { it.id }.toSet())
+                Almacen.guardarOcultos(a, l.id, "tv", "c", oc)
+                alAcabar()
+                Dialogos.error(a, "Generalistas listas", "Van primero, una versión de cada una ($pruebas versiones probadas):\n\n" +
+                    elegidos.joinToString("\n") { "• " + it.nombre } +
+                    "\n\nLas otras versiones quedan ocultas (puedes mostrarlas en Ajustes → Ocultar grupos y canales).")
             }
         }.start()
     }

@@ -35,13 +35,19 @@ class InicioActivity : AppCompatActivity() {
         opciones.add(Triple("buscar", "Buscar", R.drawable.ic_m_buscar))
         opciones.add(Triple("ajustes", "Ajustes", R.drawable.ic_m_organizar))
 
-        val vertical = menu.orientation == LinearLayout.VERTICAL
+        // En TV y tablet: pestañas de texto arriba. En el móvil: barra inferior con iconos.
+        val arriba = menu.tag == "arriba"
         opciones.forEach { (clave, texto, icono) ->
-            val v = layoutInflater.inflate(R.layout.item_menu, menu, false)
-            v.findViewById<ImageView>(R.id.icono).setImageResource(icono)
-            v.findViewById<TextView>(R.id.etiqueta).text = texto
-            v.layoutParams = if (vertical) LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(72)).apply { bottomMargin = dp(4) }
-            else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            val v: View
+            if (arriba) {
+                v = layoutInflater.inflate(R.layout.item_pestana, menu, false)
+                (v as TextView).text = texto
+            } else {
+                v = layoutInflater.inflate(R.layout.item_menu, menu, false)
+                v.findViewById<ImageView>(R.id.icono).setImageResource(icono)
+                v.findViewById<TextView>(R.id.etiqueta).text = texto
+                v.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            }
             v.setOnClickListener { elegir(clave) }
             menu.addView(v)
             entradas.add(clave to v)
@@ -78,17 +84,11 @@ class InicioActivity : AppCompatActivity() {
 
     private fun ajustes() {
         AlertDialog.Builder(this).setTitle(lista.nombre)
-            .setItems(arrayOf("Comprobar qué canales funcionan", "Ocultar grupos y canales", "Poner las generalistas primero", "Actualizar la lista", "Cambiar de lista", "Buscar actualizaciones de la app")) { _, i ->
+            .setItems(arrayOf("Comprobar qué canales funcionan", "Ocultar grupos y canales", "Generalistas: elegir la versión más estable", "Actualizar la lista", "Cambiar de lista", "Buscar actualizaciones de la app")) { _, i ->
                 when (i) {
                     0 -> Carga.asegurar(this, lista, "tv") { Comprobador.comprobarTodos(this, lista) { repintar() } }
                     1 -> organizar()
-                    2 -> Carga.asegurar(this, lista, "tv") {
-                        val principales = Orden.principales(Datos.items("tv"))
-                        val otros = (Almacen.fijos(this, lista.id) ?: mutableListOf()).filter { it !in principales }
-                        Almacen.guardarFijos(this, lista.id, principales + otros)
-                        repintar()
-                        Dialogos.error(this, "Orden", if (principales.isEmpty()) "No he encontrado las cadenas generalistas por su nombre en esta lista. Puedes fijar cualquier canal manteniéndolo pulsado." else "Listo: La 1, La 2, Antena 3, Cuatro, Telecinco y laSexta van primero (las que hay en la lista).")
-                    }
+                    2 -> Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } }
                     3 -> {
                         Datos.borrarCache(this, lista.id)
                         val v = actual

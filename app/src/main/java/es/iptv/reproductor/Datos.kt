@@ -35,6 +35,8 @@ data class Item(
     val epg: String = "",
     val ext: String = "",
     val logo: String = "",
+    /** Calificación de 0 a 10 (películas y series de Xtream). 0 = sin nota. */
+    val nota: Float = 0f,
 )
 
 /** Secciones: "tv", "pelis", "series". Para reproducir episodios se usa "episodio". */
@@ -124,6 +126,12 @@ object Datos {
     private val grupos = HashMap<String, List<Grupo>>()
     private val items = HashMap<String, List<Item>>()
     var reproduccion: List<Item> = emptyList()
+    private val normalizados = HashMap<String, Map<String, String>>()
+
+    /** Nombre de cada elemento ya normalizado (sin tildes ni mayúsculas), calculado una vez por sección. */
+    @Synchronized
+    fun nombresNormalizados(sec: String): Map<String, String> =
+        normalizados.getOrPut(sec) { items(sec).associate { it.id to normalizar(it.nombre) } }
 
     fun grupos(sec: String): List<Grupo> = grupos[sec] ?: emptyList()
     fun items(sec: String): List<Item> = items[sec] ?: emptyList()
@@ -136,6 +144,7 @@ object Datos {
             listaId = id
             grupos.clear()
             items.clear()
+            normalizados.clear()
         }
     }
 
@@ -152,8 +161,9 @@ object Datos {
             grupos[sec] = (0 until g.length()).map { val x = g.getJSONObject(it); Grupo(x.getString("id"), x.getString("n")) }
             items[sec] = (0 until k.length()).map {
                 val x = k.getJSONObject(it)
-                Item(x.getString("id"), x.getString("n"), x.getString("g"), x.optString("u"), x.optString("e"), x.optString("x"), x.optString("l"))
+                Item(x.getString("id"), x.getString("n"), x.getString("g"), x.optString("u"), x.optString("e"), x.optString("x"), x.optString("l"), x.optDouble("r", 0.0).toFloat())
             }
+            normalizados.remove(sec)
             true
         } catch (e: Exception) {
             false
@@ -172,12 +182,14 @@ object Datos {
                 if (it.epg.isNotEmpty()) x.put("e", it.epg)
                 if (it.ext.isNotEmpty()) x.put("x", it.ext)
                 if (it.logo.isNotEmpty()) x.put("l", it.logo)
+                if (it.nota > 0f) x.put("r", it.nota.toDouble())
                 put(x)
             }
         })
         archivo(c, id, sec).writeText(o.toString())
         grupos[sec] = g
         items[sec] = k
+        normalizados.remove(sec)
         Almacen.version++
     }
 
@@ -187,6 +199,7 @@ object Datos {
         if (listaId == id) {
             grupos.clear()
             items.clear()
+            normalizados.clear()
         }
         Guia.olvidar(c, id)
     }
@@ -204,12 +217,20 @@ object Datos {
         val lista = items(sec).filter {
             it.id !in oc && it.grupoId !in og && (grupoId == null || grupoId == "*" || it.grupoId == grupoId)
         }
-        if (sec != "tv") return lista
+        // Películas y series: de mejor a peor calificación (las que no tienen nota, al final).
+        if (sec != "tv") return lista.sortedByDescending { it.nota }
         // Primero los fijados (al principio, las generalistas); el resto, en el orden de la lista.
-        val fijos = Almacen.fijos(c, listaId) ?: Orden.principales(items(sec)).also { Almacen.guardarFijos(c, listaId, it) }
-        if (fijos.isEmpty()) return lista
+        val fijos = Almacen.fijos(c, listaId) ?: Orden.principales(items(sec)).also {
+            // Primera vez: una versión de cada generalista (la más estable por su nombre); las demás, ocultas.
+            Almacen.guardarFijos(c, listaId, it)
+            val dup = Orden.duplicadas(items(sec))
+            if (dup.isNotEmpty()) Almacen.guardarOcultos(c, listaId, sec, "c", Almacen.ocultos(c, listaId, sec, "c") + dup)
+        }
+        val ocultosAhora = Almacen.ocultos(c, listaId, sec, "c")
+        val visiblesAhora = lista.filter { it.id !in ocultosAhora }
+        if (fijos.isEmpty()) return visiblesAhora
         val puesto = fijos.withIndex().associate { it.value to it.index }
-        return lista.sortedBy { puesto[it.id] ?: Int.MAX_VALUE }
+        return visiblesAhora.sortedBy { puesto[it.id] ?: Int.MAX_VALUE }
     }
 
     /** Para buscar sin importar mayúsculas ni tildes. */
