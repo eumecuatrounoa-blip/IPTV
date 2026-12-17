@@ -284,9 +284,26 @@ object Datos {
     }
 
     /** Para buscar sin importar mayúsculas ni tildes. */
-    fun normalizar(s: String): String =
-        java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "").trim()
+    fun normalizar(s: String): String {
+        // Rápido (sin expresiones regulares): minúsculas y sin tildes. Se usa con decenas de miles de nombres.
+        val sb = StringBuilder(s.length)
+        for (ch in s) {
+            val c = Character.toLowerCase(ch)
+            sb.append(
+                when (c) {
+                    'á', 'à', 'â', 'ä', 'ã', 'å' -> 'a'
+                    'é', 'è', 'ê', 'ë' -> 'e'
+                    'í', 'ì', 'î', 'ï' -> 'i'
+                    'ó', 'ò', 'ô', 'ö', 'õ' -> 'o'
+                    'ú', 'ù', 'û', 'ü' -> 'u'
+                    'ñ' -> 'n'
+                    'ç' -> 'c'
+                    else -> c
+                }
+            )
+        }
+        return sb.toString().trim()
+    }
 }
 
 /** Una entrada de "Seguir viendo": la película o la serie (con su episodio) y por dónde se iba. */

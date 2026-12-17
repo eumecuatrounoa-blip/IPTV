@@ -1,6 +1,14 @@
 package es.iptv.reproductor
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.view.KeyEvent
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
@@ -17,6 +25,32 @@ class InicioActivity : AppCompatActivity() {
     private lateinit var menu: LinearLayout
     private val entradas = mutableListOf<Pair<String, View>>()
     private var actual = ""
+
+    // Copia de seguridad: selector de archivos (móvil) o carpeta Descargas con permiso (Fire TV / Android 9 o anterior).
+    private val crearCopia = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) Copia.escribir(this, uri)
+    }
+    private val abrirCopia = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) Copia.leer(this, uri)
+    }
+    private var trasPermiso: (() -> Unit)? = null
+    private val pedirPermiso = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) trasPermiso?.invoke() else Dialogos.error(this, "Copia de seguridad", "Sin permiso para usar la carpeta Descargas no se puede guardar ni recuperar la copia.")
+        trasPermiso = null
+    }
+
+    // Cambio de canal por número desde Directo (teclas 0-9 del mando)
+    private var numero = ""
+    private val tiempo = android.os.Handler(android.os.Looper.getMainLooper())
+    private val irANumero = Runnable {
+        val n = numero.toIntOrNull()
+        numero = ""
+        val canales = Datos.visibles(this, lista.id, "tv")
+        if (n != null && n in 1..canales.size) {
+            Datos.reproduccion = canales
+            startActivity(Intent(this, PlayerActivity::class.java).putExtra("seccion", "tv").putExtra("indice", n - 1))
+        } else Toast.makeText(this, "No hay canal ${n ?: ""}", Toast.LENGTH_SHORT).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +94,19 @@ class InicioActivity : AppCompatActivity() {
             override fun handleOnBackPressed() { finishAffinity() }
         })
 
-        if (savedInstanceState == null) elegir("directo")
+        if (savedInstanceState == null) {
+            elegir("directo")
+            // Prepara en segundo plano películas, series y el índice de búsqueda, para que Buscar responda al momento.
+            val ctx = applicationContext
+            val l = lista
+            Thread {
+                try {
+                    Thread.sleep(2500)
+                    val secs = if (l.tipo == "xtream") listOf("tv", "pelis", "series") else listOf("tv")
+                    for (s in secs) if (Datos.tiene(l.id, s) || Datos.cargar(ctx, l.id, s)) Datos.nombresNormalizados(s)
+                } catch (e: Exception) { /* se cargará al abrir la sección */ }
+            }.start()
+        }
         else {
             actual = savedInstanceState.getString("actual") ?: "directo"
             marcar()
@@ -84,7 +130,9 @@ class InicioActivity : AppCompatActivity() {
             "buscar" -> BuscarFragment()
             else -> DirectoFragment()
         }
-        supportFragmentManager.beginTransaction().replace(R.id.contenido, f).commit()
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out)
+            .replace(R.id.contenido, f).commit()
     }
 
     override fun onResume() {
@@ -112,10 +160,50 @@ class InicioActivity : AppCompatActivity() {
             "Ocultar grupos y canales" to { organizar() },
             "Buscar versión más estable de canales" to { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } },
             "Actualizar la lista" to { Datos.borrarCache(this, lista.id); repintar() },
+            "Copia de seguridad: guardar" to { guardarCopia() },
+            "Copia de seguridad: recuperar" to { recuperarCopia() },
             "Gestionar listas" to { startActivity(Intent(this, MainActivity::class.java).putExtra("gestionar", true)) },
             "Buscar actualizaciones de la app" to { Actualizador.comprobar(this, avisarSiNoHay = true) },
         )
         Dialogos.menu(this, "Ajustes · " + lista.nombre + " · v1." + BuildConfig.VERSION_CODE, opciones.map { it.first }) { i -> opciones[i].second() }
+    }
+
+    private fun guardarCopia() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            try { crearCopia.launch(Copia.NOMBRE) } catch (e: ActivityNotFoundException) { Copia.escribirEnDescargas(this) }
+        } else conPermiso { Copia.escribirEnDescargas(this) }
+    }
+
+    private fun recuperarCopia() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            try { abrirCopia.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }
+            catch (e: ActivityNotFoundException) { Dialogos.error(this, "Copia de seguridad", "Este aparato no tiene selector de archivos. Recupera la copia desde un móvil o pásala a la carpeta Descargas.") }
+        } else conPermiso { Copia.leerDeDescargas(this) }
+    }
+
+    private fun conPermiso(accion: () -> Unit) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) accion()
+        else { trasPermiso = accion; pedirPermiso.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
+    }
+
+    /** En Directo, las cifras del mando llevan al canal con ese número. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (actual == "directo" && event.action == KeyEvent.ACTION_DOWN) {
+            val cifra = when (event.keyCode) {
+                in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> event.keyCode - KeyEvent.KEYCODE_0
+                in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> event.keyCode - KeyEvent.KEYCODE_NUMPAD_0
+                else -> -1
+            }
+            if (cifra >= 0 && Datos.tiene(lista.id, "tv")) {
+                if (numero.length >= 4) numero = ""
+                numero += cifra
+                Toast.makeText(this, "Canal $numero", Toast.LENGTH_SHORT).show()
+                tiempo.removeCallbacks(irANumero)
+                tiempo.postDelayed(irANumero, 1500)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     /** Asegura que estén cargadas todas las secciones (TV y, en Xtream, películas y series). */

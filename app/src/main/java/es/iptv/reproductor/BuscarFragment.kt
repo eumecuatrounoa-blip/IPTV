@@ -140,7 +140,7 @@ class BuscarFragment : Fragment() {
                 val hallados = Datos.visibles(contexto, listaId, sec).filter { nombres[it.id]?.contains(q) == true }
                 // Primero los que empiezan por lo escrito; después, los que lo contienen.
                 val ordenados = hallados.sortedBy { if (nombres[it.id]?.startsWith(q) == true) 0 else 1 }
-                ordenados.take(150).forEach { r.add(sec to it) }
+                ordenados.take(80).forEach { r.add(sec to it) }
             }
             val nombresGrupo = secs.associateWith { sec -> Datos.grupos(sec).associate { it.id to it.nombre } }
             val filas = r.map { (sec, it) ->

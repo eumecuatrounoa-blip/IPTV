@@ -16,6 +16,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -62,6 +65,17 @@ class PlayerActivity : AppCompatActivity() {
     private val esconderBarra = Runnable { barra.visibility = View.GONE }
     private var indice = 0
     private var ultimoIndice = -1
+    // Cambio de canal por número (teclas 0-9 del mando)
+    private var numero = ""
+    private val irANumero = Runnable {
+        val n = numero.toIntOrNull()
+        numero = ""
+        if (n != null && n in 1..Datos.reproduccion.size) cambiarA(n - 1) else mostrarRotulo("No hay canal ${n ?: ""}", 2000)
+    }
+    // Reconexión automática: reintentos del canal actual y versiones ya probadas
+    private var reintentos = 0
+    private var reintentosVod = 0
+    private val probadas = HashSet<String>()
     // Solo episodios: la serie a la que pertenecen (para "Seguir viendo").
     private var serieId = ""
     private var serieNombre = ""
@@ -108,7 +122,7 @@ class PlayerActivity : AppCompatActivity() {
             toque.setOnClickListener { if (panel.visibility == View.VISIBLE) cerrarPanel() else alternarBarra() }
             findViewById<View>(R.id.b_botones).visibility = if (Ui.esTactil(this)) View.VISIBLE else View.GONE
             findViewById<Button>(R.id.b_canales).setOnClickListener { abrirPanel() }
-            findViewById<Button>(R.id.b_guia).setOnClickListener { actualItem()?.let { Dialogos.guia(this, lista, it) } }
+            findViewById<Button>(R.id.b_guia).apply { text = "Opciones"; setOnClickListener { opciones() } }
             val adaptador = CanalAdapter(this, lista, true, { pos -> cambiarA(pos); cerrarPanel() })
             panelCanales = adaptador
             pLista.layoutManager = LinearLayoutManager(this)
@@ -124,6 +138,11 @@ class PlayerActivity : AppCompatActivity() {
             vista.setShowFastForwardButton(true)
             vista.setShowNextButton(sec == "episodio")
             vista.setShowPreviousButton(sec == "episodio")
+            vista.setShowSubtitleButton(true)
+            // Botón "Opciones" (audio, subtítulos, imagen) que aparece junto con los controles.
+            val bOpciones = findViewById<Button>(R.id.b_opciones)
+            bOpciones.setOnClickListener { opciones() }
+            vista.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> bOpciones.visibility = v })
             vista.isFocusable = true
             vista.isFocusableInTouchMode = true
             vista.requestFocus()
@@ -185,16 +204,10 @@ class PlayerActivity : AppCompatActivity() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(http))
             .build()
 
-        val items = elementos.mapIndexed { i, c ->
-            val url = Fuente.url(lista, sec, c)
-            val hls = url.contains(".m3u8", true) || (lista.tipo == "xtream" && sec == "tv" && lista.formato == "m3u8")
-            MediaItem.Builder()
-                .setUri(url)
-                .setMediaId(c.id)
-                .setMimeType(if (hls) MimeTypes.APPLICATION_M3U8 else null)
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(if (sec == "tv") "${i + 1}  ${c.nombre}" else c.nombre).build())
-                .build()
-        }
+        // Audio en castellano si lo hay; el formato de imagen elegido la última vez.
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setPreferredAudioLanguages("es", "spa").build()
+        vista.resizeMode = getSharedPreferences("iptv", MODE_PRIVATE).getInt("formato_imagen", AspectRatioFrameLayout.RESIZE_MODE_FIT)
+        val items = elementos.mapIndexed { i, c -> elementoDe(c, i) }
         indice = indice.coerceIn(0, items.size - 1)
         // Películas y episodios: si se dejaron a medias, se sigue por donde se iba.
         var reanudado = false
@@ -210,6 +223,8 @@ class PlayerActivity : AppCompatActivity() {
         p.repeatMode = if (sec == "tv") Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
         p.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                reintentos = 0
+                probadas.clear()
                 // Un episodio que acaba solo y da paso al siguiente queda como visto.
                 if (sec == "episodio" && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                     Datos.reproduccion.getOrNull(ultimoIndice)?.let { registrar(it, 1, 1) }
@@ -220,10 +235,16 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                mostrarRotulo(if (sec == "tv") "No se puede reproducir este canal" else "No se puede reproducir este vídeo", 6000)
+                if (sec == "tv") reconectar()
+                else if (reintentosVod < 2) {
+                    reintentosVod++
+                    mostrarRotulo("Reconectando…", 2500)
+                    reloj.postDelayed({ player?.let { it.prepare(); it.play() } }, 1500)
+                } else mostrarRotulo("No se puede reproducir este vídeo", 6000)
             }
 
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) { reintentos = 0; reintentosVod = 0 }
                 if (state == Player.STATE_ENDED && sec != "tv") {
                     Datos.reproduccion.getOrNull(p.currentMediaItemIndex)?.let { registrar(it, 1, 1) }
                     posicion = 0
@@ -275,6 +296,123 @@ class PlayerActivity : AppCompatActivity() {
             bBarra.progress = Guia.progreso(a)
         }
         bSiguiente.text = if (s != null) "A continuación   " + Guia.hora(s.inicio) + "  ·  " + s.titulo else ""
+    }
+
+    /** Elemento del reproductor para un canal, película o episodio. */
+    private fun elementoDe(c: Item, i: Int): MediaItem {
+        val url = Fuente.url(lista, sec, c)
+        val hls = url.contains(".m3u8", true) || (lista.tipo == "xtream" && sec == "tv" && lista.formato == "m3u8")
+        return MediaItem.Builder()
+            .setUri(url)
+            .setMediaId(c.id)
+            .setMimeType(if (hls) MimeTypes.APPLICATION_M3U8 else null)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(if (sec == "tv") "${i + 1}  ${c.nombre}" else c.nombre).build())
+            .build()
+    }
+
+    /** Teclas numéricas: se juntan las cifras y, tras un momento sin pulsar, se va a ese canal. */
+    private fun teclear(cifra: Int) {
+        if (numero.length >= 4) numero = ""
+        numero += cifra
+        mostrarRotulo("Canal  $numero _", 2500)
+        reloj.removeCallbacks(irANumero)
+        reloj.postDelayed(irANumero, 1500)
+    }
+
+    /**
+     * El canal ha fallado: se reintenta dos veces y, si sigue sin ir, se pasa a otra versión del mismo canal
+     * (otra resolución u otra fuente de la lista), aunque esté oculta.
+     */
+    private fun reconectar() {
+        val p = player ?: return
+        val i = p.currentMediaItemIndex
+        val item = Datos.reproduccion.getOrNull(i) ?: return
+        probadas.add(item.id)
+        if (reintentos < 2) {
+            reintentos++
+            mostrarRotulo("Reconectando…", 2500)
+            reloj.postDelayed({ player?.let { it.seekToDefaultPosition(i); it.prepare(); it.play() } }, 1500)
+            return
+        }
+        val canales = Datos.items("tv")
+        Thread {
+            val alt = Orden.candidatas(canales).firstOrNull { g -> g.any { it.id == item.id } }?.firstOrNull { it.id !in probadas }
+            runOnUiThread {
+                val pp = player ?: return@runOnUiThread
+                if (isDestroyed || pp.currentMediaItemIndex != i) return@runOnUiThread
+                if (alt == null) { mostrarRotulo("Este canal no emite ahora mismo", 5000); return@runOnUiThread }
+                probadas.add(alt.id)
+                reintentos = 0
+                mostrarRotulo("Cambiando a otra versión: " + alt.nombre, 4000)
+                pp.replaceMediaItem(i, elementoDe(alt, i))
+                pp.seekToDefaultPosition(i)
+                pp.prepare()
+                pp.play()
+            }
+        }.start()
+    }
+
+    /** Opciones del reproductor: programación (TV), audio, subtítulos y formato de imagen. */
+    private fun opciones() {
+        val p = player ?: return
+        val acciones = mutableListOf<Pair<String, () -> Unit>>()
+        if (sec == "tv") actualItem()?.let { c -> acciones.add("Programación del canal" to { Dialogos.guia(this, lista, c) }) }
+        val grupos = p.currentTracks.groups
+        var n = 0
+        grupos.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { g ->
+            for (k in 0 until g.length) {
+                if (!g.isTrackSupported(k)) continue
+                n++
+                val f = g.getTrackFormat(k)
+                val marca = if (g.isTrackSelected(k)) "✓  " else ""
+                acciones.add(marca + "Audio: " + nombrePista(f, n) to {
+                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                        .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, k)).build()
+                })
+            }
+        }
+        val textos = grupos.filter { it.type == C.TRACK_TYPE_TEXT }
+        if (textos.isNotEmpty()) {
+            val sinSubs = p.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || textos.none { it.isSelected }
+            acciones.add((if (sinSubs) "✓  " else "") + "Subtítulos: desactivados" to {
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            })
+            var t = 0
+            textos.forEach { g ->
+                for (k in 0 until g.length) {
+                    if (!g.isTrackSupported(k)) continue
+                    t++
+                    val f = g.getTrackFormat(k)
+                    val marca = if (!sinSubs && g.isTrackSelected(k)) "✓  " else ""
+                    acciones.add(marca + "Subtítulos: " + nombrePista(f, t) to {
+                        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, k)).build()
+                    })
+                }
+            }
+        }
+        listOf(
+            "Ajustar a la pantalla" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            "Rellenar (zoom, sin bandas negras)" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            "Estirar" to AspectRatioFrameLayout.RESIZE_MODE_FILL,
+        ).forEach { (nombre, modo) ->
+            acciones.add((if (vista.resizeMode == modo) "✓  " else "") + "Imagen: " + nombre to {
+                vista.resizeMode = modo
+                getSharedPreferences("iptv", MODE_PRIVATE).edit().putInt("formato_imagen", modo).apply()
+            })
+        }
+        Dialogos.menu(this, "Opciones", acciones.map { it.first }) { i -> acciones[i].second() }
+    }
+
+    /** "Español · 5.1", "Inglés", o "Pista 2" si no trae datos. */
+    private fun nombrePista(f: Format, n: Int): String {
+        val es = java.util.Locale("es", "ES")
+        val idioma = f.language?.takeIf { it.isNotBlank() && it != "und" }?.let { l ->
+            java.util.Locale(l).getDisplayLanguage(es).replaceFirstChar { it.uppercase() }
+        }
+        val partes = listOfNotNull(idioma, f.label?.takeIf { it.isNotBlank() }, if (f.channelCount >= 6) "5.1" else null).distinct()
+        return if (partes.isEmpty()) "Pista $n" else partes.joinToString("  ·  ")
     }
 
     private fun comoHora(ms: Long): String {
@@ -364,9 +502,10 @@ class PlayerActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_DPAD_DOWN -> { zapear(-1); return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { alternarBarra(); return true }
                 KeyEvent.KEYCODE_DPAD_LEFT -> { abrirPanel(); return true }
-                KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_MENU -> {
-                    actualItem()?.let { Dialogos.guia(this, lista, it) }; return true
-                }
+                KeyEvent.KEYCODE_GUIDE -> { actualItem()?.let { Dialogos.guia(this, lista, it) }; return true }
+                KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_MENU -> { opciones(); return true }
+                in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> { teclear(event.keyCode - KeyEvent.KEYCODE_0); return true }
+                in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> { teclear(event.keyCode - KeyEvent.KEYCODE_NUMPAD_0); return true }
             }
         }
         if (::sec.isInitialized && sec != "tv" && event.action == KeyEvent.ACTION_DOWN) {
@@ -380,6 +519,7 @@ class PlayerActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (!controlesVisibles) { p.seekTo(maxOf(0, p.currentPosition - 10000)); vista.showController(); return true }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (!controlesVisibles) { p.seekTo(p.currentPosition + 10000); vista.showController(); return true }
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!controlesVisibles) { vista.showController(); return true }
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO -> { opciones(); return true }
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (p.isPlaying) p.pause() else p.play(); vista.showController(); return true }
                 KeyEvent.KEYCODE_MEDIA_PLAY -> { p.play(); return true }
                 KeyEvent.KEYCODE_MEDIA_PAUSE -> { p.pause(); vista.showController(); return true }

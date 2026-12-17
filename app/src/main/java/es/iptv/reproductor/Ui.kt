@@ -33,10 +33,16 @@ object Ui {
 
     /** Agranda un poco lo que tiene el foco del mando. */
     /** Al recibir el foco, la tarjeta crece un poco y se eleva con sombra, como en las teles modernas. */
+    private val suave = android.view.animation.DecelerateInterpolator()
+
     fun zoomAlFoco(v: View, escala: Float = 1.05f) {
         if (escala == 1f) return   // filas: el foco se ve por el fondo y el borde, sin animación
+        // Sin sombra (pesa en la Fire TV), pero con elevación para dibujarse por encima de las vecinas.
+        v.outlineProvider = null
         v.setOnFocusChangeListener { x, foco ->
-            x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f).setDuration(90).start()
+            x.translationZ = if (foco) 4f else 0f
+            x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f)
+                .setInterpolator(suave).setDuration(140).start()
         }
     }
 
@@ -46,7 +52,8 @@ object Ui {
 object Carga {
     /** Usa la copia guardada o descarga la sección; después llama a [despues]. */
     fun asegurar(a: Activity, l: Lista, sec: String, despues: () -> Unit) {
-        if (Datos.cargar(a, l.id, sec)) despues() else Dialogos.descargar(a, l, sec, despues)
+        // Si ya está en memoria no se espera a nada (otra carga en segundo plano podría tener el cerrojo).
+        if (Datos.tiene(l.id, sec) || Datos.cargar(a, l.id, sec)) despues() else Dialogos.descargar(a, l, sec, despues)
     }
 }
 
@@ -199,7 +206,7 @@ class PosterAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapter
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_poster, parent, false))
-        Ui.zoomAlFoco(h.zona, 1.12f)
+        Ui.zoomAlFoco(h.zona, 1.08f)
         return h
     }
 

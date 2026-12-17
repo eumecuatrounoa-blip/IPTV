@@ -35,6 +35,15 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
+    <Button
+        android:id="@+id/b_opciones"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="24dp"
+        android:text="Opciones"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/barra"
         android:layout_width="match_parent"
