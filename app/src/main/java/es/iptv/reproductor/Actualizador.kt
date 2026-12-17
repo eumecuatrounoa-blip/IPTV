@@ -14,12 +14,12 @@ import java.io.File
  * Si es más nueva, ofrece descargarla e instalarla encima (Android pide confirmar).
  */
 object Actualizador {
-    private const val UN_DIA = 24 * 3600 * 1000L
+    private const val UNA_HORA = 3600 * 1000L
 
-    /** Al abrir la app, como mucho una vez al día. */
+    /** Al abrir la app y al volver a ella; como mucho una vez cada hora para no pedirlo sin parar. */
     fun comprobarSiToca(a: Activity) {
         val p = a.getSharedPreferences("iptv", Activity.MODE_PRIVATE)
-        if (System.currentTimeMillis() - p.getLong("ultima_comprobacion", 0) < UN_DIA) return
+        if (System.currentTimeMillis() - p.getLong("ultima_comprobacion", 0) < UNA_HORA) return
         p.edit().putLong("ultima_comprobacion", System.currentTimeMillis()).apply()
         comprobar(a, avisarSiNoHay = false)
     }

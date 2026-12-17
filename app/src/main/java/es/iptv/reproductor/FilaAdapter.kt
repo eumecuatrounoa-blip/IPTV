@@ -131,6 +131,31 @@ object Dialogos {
         }.start()
     }
 
+    /**
+     * Ventana con una lista de opciones. Cada opción es un botón propio: con el mando, la marcada
+     * se pinta en azul (las listas de Android de serie apenas la distinguen en la tele).
+     */
+    fun menu(a: Activity, titulo: String, opciones: List<String>, alElegir: (Int) -> Unit): AlertDialog {
+        val pad = (8 * a.resources.displayMetrics.density).toInt()
+        val caja = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+        val desplazable = android.widget.ScrollView(a).apply { addView(caja) }
+        var dialogo: AlertDialog? = null
+        opciones.forEachIndexed { i, texto ->
+            val v = a.layoutInflater.inflate(R.layout.item_opcion, caja, false) as TextView
+            v.text = texto
+            v.setOnClickListener { dialogo?.dismiss(); alElegir(i) }
+            caja.addView(v)
+        }
+        val d = AlertDialog.Builder(a).setTitle(titulo).setView(desplazable).setNegativeButton("Cerrar", null).create()
+        dialogo = d
+        d.setOnShowListener { caja.getChildAt(0)?.requestFocus() }
+        d.show()
+        return d
+    }
+
     /** Ficha de un programa: horario, canal y descripción. */
     fun programa(a: Activity, canal: String, p: Programa) {
         if (a.isFinishing || a.isDestroyed) return
@@ -151,10 +176,8 @@ object Dialogos {
                     error(a, item.nombre, "No hay guía de programación para este canal.")
                     return@runOnUiThread
                 }
-                val lineas = ps.map { Guia.hora(it.inicio) + "–" + Guia.hora(it.fin) + "   " + it.titulo }.toTypedArray()
-                AlertDialog.Builder(a).setTitle(item.nombre)
-                    .setItems(lineas) { _, i -> programa(a, item.nombre, ps[i]) }
-                    .setNegativeButton("Cerrar", null).show()
+                val lineas = ps.map { Guia.hora(it.inicio) + "–" + Guia.hora(it.fin) + "   " + it.titulo }
+                menu(a, item.nombre, lineas) { i -> programa(a, item.nombre, ps[i]) }
             }
         }
     }

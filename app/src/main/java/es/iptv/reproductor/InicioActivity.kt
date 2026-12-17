@@ -24,7 +24,7 @@ class InicioActivity : AppCompatActivity() {
         setContentView(R.layout.activity_inicio)
         Almacen.guardarUltimaLista(this, lista.id)
         // El aviso de versión nueva se muestra aquí, que es la pantalla con la que arranca la app.
-        if (savedInstanceState == null) Actualizador.comprobarSiToca(this)
+
         menu = findViewById(R.id.menu)
 
         val opciones = mutableListOf(
@@ -90,6 +90,7 @@ class InicioActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        Actualizador.comprobarSiToca(this)
         if (::lista.isInitialized && Almacen.lista(this, lista.id) == null) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
@@ -108,9 +109,7 @@ class InicioActivity : AppCompatActivity() {
             "Gestionar listas" to { startActivity(Intent(this, MainActivity::class.java).putExtra("gestionar", true)) },
             "Buscar actualizaciones de la app" to { Actualizador.comprobar(this, avisarSiNoHay = true) },
         )
-        AlertDialog.Builder(this).setTitle("Ajustes · " + lista.nombre + " · v1." + BuildConfig.VERSION_CODE)
-            .setItems(opciones.map { it.first }.toTypedArray()) { _, i -> opciones[i].second() }
-            .show()
+        Dialogos.menu(this, "Ajustes · " + lista.nombre + " · v1." + BuildConfig.VERSION_CODE, opciones.map { it.first }) { i -> opciones[i].second() }
     }
 
     /** Asegura que estén cargadas todas las secciones (TV y, en Xtream, películas y series). */
@@ -131,9 +130,7 @@ class InicioActivity : AppCompatActivity() {
     private fun organizar() {
         val secs = if (lista.tipo == "xtream") listOf("tv", "pelis", "series") else listOf("tv")
         if (secs.size == 1) { abrirOrganizar("tv"); return }
-        AlertDialog.Builder(this).setTitle("¿Qué quieres organizar?")
-            .setItems(secs.map { Secciones.titulo(it) }.toTypedArray()) { _, i -> abrirOrganizar(secs[i]) }
-            .show()
+        Dialogos.menu(this, "¿Qué quieres organizar?", secs.map { Secciones.titulo(it) }) { i -> abrirOrganizar(secs[i]) }
     }
 
     private fun abrirOrganizar(sec: String) {

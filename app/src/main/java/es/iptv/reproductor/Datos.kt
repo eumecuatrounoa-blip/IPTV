@@ -146,10 +146,9 @@ object Datos {
     private val grupos = HashMap<String, List<Grupo>>()
     private val items = HashMap<String, List<Item>>()
     var reproduccion: List<Item> = emptyList()
-    private val normalizados = HashMap<String, Map<String, String>>()
+    private val normalizados = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
 
     /** Nombre de cada elemento ya normalizado (sin tildes ni mayúsculas), calculado una vez por sección. */
-    @Synchronized
     fun nombresNormalizados(sec: String): Map<String, String> =
         normalizados.getOrPut(sec) { items(sec).associate { it.id to normalizar(it.nombre) } }
 

@@ -84,10 +84,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun anadir() {
-        AlertDialog.Builder(this).setTitle("Añadir lista")
-            .setItems(arrayOf("Cuenta Xtream (usuario y contraseña)", "Lista M3U (enlace)")) { _, i ->
-                if (i == 0) editarXtream(null) else editarM3u(null)
-            }.show()
+        Dialogos.menu(this, "Añadir lista", listOf("Cuenta Xtream (usuario y contraseña)", "Lista M3U (enlace)")) { i ->
+            if (i == 0) editarXtream(null) else editarM3u(null)
+        }
     }
 
     private fun abrir(id: String) {
@@ -101,8 +100,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun opciones(id: String) {
         val l = Almacen.lista(this, id) ?: return
-        AlertDialog.Builder(this).setTitle(l.nombre)
-            .setItems(arrayOf("Abrir", "Editar datos", "Actualizar (descargar de nuevo)", "Eliminar lista")) { _, i ->
+        Dialogos.menu(this, l.nombre, listOf("Abrir", "Editar datos", "Actualizar (descargar de nuevo)", "Eliminar lista")) { i ->
                 when (i) {
                     0 -> abrir(id)
                     1 -> if (l.tipo == "m3u") editarM3u(l) else editarXtream(l)
@@ -112,7 +110,7 @@ class MainActivity : AppCompatActivity() {
                         .setPositiveButton("Eliminar") { _, _ -> Almacen.borrarLista(this, id); refrescar() }
                         .setNegativeButton("Cancelar", null).show()
                 }
-            }.show()
+            }
     }
 
     private fun editarXtream(actual: Lista?) {

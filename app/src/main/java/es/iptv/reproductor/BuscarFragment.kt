@@ -58,6 +58,16 @@ class BuscarFragment : Fragment() {
                 tiempo.postDelayed(lanzar, 180)
             }
         })
+        // Al pulsar "Buscar" en el teclado: busca ya, cierra el teclado y pasa a los resultados (cómodo con el mando).
+        val listaVista = v.findViewById<RecyclerView>(R.id.lista)
+        campo.setOnEditorActionListener { _, _, _ ->
+            tiempo.removeCallbacks(lanzar)
+            buscar()
+            val teclado = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            teclado.hideSoftInputFromWindow(campo.windowToken, 0)
+            listaVista.postDelayed({ listaVista.getChildAt(0)?.findViewById<View>(R.id.zona)?.requestFocus() }, 400)
+            true
+        }
         aviso.text = "Preparando la búsqueda…"
         // Se puede buscar en cuanto están los canales; películas y series se cargan detrás, sin bloquear.
         Carga.asegurar(a, a.lista, "tv") {
@@ -117,6 +127,7 @@ class BuscarFragment : Fragment() {
             aviso.text = "Escribe el nombre de un canal, una película o una serie."
             return
         }
+        aviso.text = "Buscando…"
         val listaId = a.lista.id
         val secs = if (a.lista.tipo == "xtream") listOf("tv", "pelis", "series") else listOf("tv")
         val contexto = a.applicationContext

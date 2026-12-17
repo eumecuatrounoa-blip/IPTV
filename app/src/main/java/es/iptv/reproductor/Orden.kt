@@ -98,9 +98,7 @@ object Orden {
             Almacen.guardarOcultos(a, l.id, "tv", "c", oc)
             alCambiar()
         })
-        AlertDialog.Builder(a).setTitle(item.nombre)
-            .setItems(acciones.map { it.first }.toTypedArray()) { _, k -> acciones[k].second() }
-            .show()
+        Dialogos.menu(a, item.nombre, acciones.map { it.first }) { k -> acciones[k].second() }
     }
 }
 
