@@ -28,6 +28,7 @@ class VodFragment : Fragment() {
     private lateinit var estantes: EstanteAdapter
     private lateinit var vacio: TextView
     private var visto = -1
+    private var vistoHistorial = -1
 
     private val ini get() = requireActivity() as InicioActivity
 
@@ -52,12 +53,13 @@ class VodFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        if (::sec.isInitialized && Datos.tiene(ini.lista.id, sec) && visto != Almacen.version) pintar()
+        if (::sec.isInitialized && Datos.tiene(ini.lista.id, sec) && (visto != Almacen.version || vistoHistorial != Historial.version)) pintar()
     }
 
     private fun pintar() {
         val a = ini
         visto = Almacen.version
+        vistoHistorial = Historial.version
         val todos = Datos.visibles(a, a.lista.id, sec)          // ya vienen de mejor a peor nota
         val filas = mutableListOf<Estante>()
         // "Seguir viendo": lo que se dejó a medias, lo más reciente primero.

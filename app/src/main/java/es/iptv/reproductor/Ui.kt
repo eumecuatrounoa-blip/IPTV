@@ -34,10 +34,9 @@ object Ui {
     /** Agranda un poco lo que tiene el foco del mando. */
     /** Al recibir el foco, la tarjeta crece un poco y se eleva con sombra, como en las teles modernas. */
     fun zoomAlFoco(v: View, escala: Float = 1.05f) {
-        val alto = v.resources.displayMetrics.density * 14
+        if (escala == 1f) return   // filas: el foco se ve por el fondo y el borde, sin animación
         v.setOnFocusChangeListener { x, foco ->
-            x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f)
-                .translationZ(if (foco) alto else 0f).setDuration(150).start()
+            x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f).setDuration(90).start()
         }
     }
 

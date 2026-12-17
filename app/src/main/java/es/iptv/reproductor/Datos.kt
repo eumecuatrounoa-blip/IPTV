@@ -98,7 +98,8 @@ object Almacen {
     fun borrarLista(c: Context, id: String) {
         guardarListas(c, listas(c).filter { it.id != id })
         val e = p(c).edit()
-        p(c).all.keys.filter { it.startsWith("og_${id}_") || it.startsWith("oc_${id}_") || it == "fx_$id" }.forEach { e.remove(it) }
+        p(c).all.keys.filter { it.startsWith("og_${id}_") || it.startsWith("oc_${id}_") || it == "fx_$id" }.forEach { e.remove(it); cacheOcultos.remove(it) }
+        cacheFijos.remove(id)
         e.apply()
         Datos.borrarCache(c, id)
     }
@@ -119,23 +120,38 @@ object Almacen {
     }
 
     /** Canales fijados arriba, en su orden. null si aún no se han preparado para esta lista. */
+    private val cacheFijos = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    private val cacheOcultos = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+
     fun fijos(c: Context, id: String): MutableList<String>? {
+        cacheFijos[id]?.let { return it.toMutableList() }
         val t = p(c).getString("fx_$id", null) ?: return null
         val a = JSONArray(t)
-        return (0 until a.length()).map { a.getString(it) }.toMutableList()
+        val l = (0 until a.length()).map { a.getString(it) }
+        cacheFijos[id] = l
+        return l.toMutableList()
     }
 
     fun guardarFijos(c: Context, id: String, l: List<String>) {
+        cacheFijos[id] = l.toList()
         p(c).edit().putString("fx_$id", JSONArray(l).toString()).apply()
         version++
     }
 
+    /** Solo lectura y sin copiar: para filtrar listas grandes rápido. */
+    fun ocultosLectura(c: Context, id: String, sec: String, que: String): Set<String> {
+        val clave = "o${que}_${id}_$sec"
+        return cacheOcultos[clave] ?: HashSet(p(c).getStringSet(clave, emptySet()) ?: emptySet()).also { cacheOcultos[clave] = it }
+    }
+
     /** que: "g" grupos, "c" elementos. */
     fun ocultos(c: Context, id: String, sec: String, que: String): MutableSet<String> =
-        HashSet(p(c).getStringSet("o${que}_${id}_$sec", emptySet()) ?: emptySet())
+        HashSet(ocultosLectura(c, id, sec, que))
 
     fun guardarOcultos(c: Context, id: String, sec: String, que: String, s: Set<String>) {
-        p(c).edit().putStringSet("o${que}_${id}_$sec", HashSet(s)).apply()
+        val copia = HashSet(s)
+        cacheOcultos["o${que}_${id}_$sec"] = copia
+        p(c).edit().putStringSet("o${que}_${id}_$sec", copia).apply()
         version++
     }
 }
@@ -164,6 +180,7 @@ object Datos {
             grupos.clear()
             items.clear()
             normalizados.clear()
+            memoria.clear()
         }
     }
 
@@ -183,6 +200,7 @@ object Datos {
                 Item(x.getString("id"), x.getString("n"), x.getString("g"), x.optString("u"), x.optString("e"), x.optString("x"), x.optString("l"), x.optDouble("r", 0.0).toFloat())
             }
             normalizados.remove(sec)
+            memoria.clear()
             true
         } catch (e: Exception) {
             false
@@ -219,20 +237,33 @@ object Datos {
             grupos.clear()
             items.clear()
             normalizados.clear()
+            memoria.clear()
         }
         Guia.olvidar(c, id)
     }
 
     /** Grupos que no están ocultos. */
     fun gruposVisibles(c: Context, listaId: String, sec: String): List<Grupo> {
-        val og = Almacen.ocultos(c, listaId, sec, "g")
+        val og = Almacen.ocultosLectura(c, listaId, sec, "g")
         return grupos(sec).filter { it.id !in og }
     }
 
+    // Resultado de visibles() recordado: se recalcula solo si cambia algo (Almacen.version).
+    private val memoria = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<Item>>>()
+
     /** Elementos visibles (ni ellos ni su grupo están ocultos). grupoId null o "*": todos. */
     fun visibles(c: Context, listaId: String, sec: String, grupoId: String? = null): List<Item> {
-        val og = Almacen.ocultos(c, listaId, sec, "g")
-        val oc = Almacen.ocultos(c, listaId, sec, "c")
+        val clave = "$listaId|$sec|${grupoId ?: "*"}"
+        val v = Almacen.version
+        memoria[clave]?.let { (ver, l) -> if (ver == v && items.containsKey(sec)) return l }
+        val r = calcularVisibles(c, listaId, sec, grupoId)
+        memoria[clave] = Almacen.version to r
+        return r
+    }
+
+    private fun calcularVisibles(c: Context, listaId: String, sec: String, grupoId: String?): List<Item> {
+        val og = Almacen.ocultosLectura(c, listaId, sec, "g")
+        val oc = Almacen.ocultosLectura(c, listaId, sec, "c")
         val lista = items(sec).filter {
             it.id !in oc && it.grupoId !in og && (grupoId == null || grupoId == "*" || it.grupoId == grupoId)
         }
@@ -245,7 +276,7 @@ object Datos {
             val dup = Orden.duplicadas(items(sec))
             if (dup.isNotEmpty()) Almacen.guardarOcultos(c, listaId, sec, "c", Almacen.ocultos(c, listaId, sec, "c") + dup)
         }
-        val ocultosAhora = Almacen.ocultos(c, listaId, sec, "c")
+        val ocultosAhora = Almacen.ocultosLectura(c, listaId, sec, "c")
         val visiblesAhora = lista.filter { it.id !in ocultosAhora }
         if (fijos.isEmpty()) return visiblesAhora
         val puesto = fijos.withIndex().associate { it.value to it.index }
@@ -279,6 +310,7 @@ data class Visto(
  */
 object Historial {
     private const val MAXIMO = 40
+    @Volatile var version = 0
     private fun p(c: Context) = c.getSharedPreferences("iptv_historial", Context.MODE_PRIVATE)
 
     fun todos(c: Context, listaId: String): List<Visto> {
@@ -302,7 +334,7 @@ object Historial {
                 .put("e", it.episodio).put("en", it.episodioNombre).put("p", it.pos).put("d", it.dur).put("f", it.fecha))
         }
         p(c).edit().putString("h_$listaId", a.toString()).apply()
-        Almacen.version++
+        version++
     }
 
     fun guardar(c: Context, listaId: String, v: Visto) =

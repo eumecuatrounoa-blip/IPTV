@@ -266,14 +266,14 @@ object Comprobador {
         val prefs = a.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("estables_${l.id}", 0) < 24 * 3600 * 1000L) return
         if (enMarcha != null || !Datos.tiene(l.id, "tv")) return
-        val grupos = Orden.candidatas(Datos.items("tv"))
-        if (grupos.isEmpty()) return
         val cancelado = AtomicBoolean(false)
         enMarcha = cancelado
         val ctx = a.applicationContext
         val principal = Handler(Looper.getMainLooper())
+        val canales = Datos.items("tv")
         Thread {
-            val elegidos = calcular(l, grupos, cancelado)
+            val grupos = Orden.candidatas(canales)
+            val elegidos = if (grupos.isEmpty()) null else calcular(l, grupos, cancelado)
             principal.post {
                 enMarcha = null
                 if (elegidos == null || cancelado.get()) return@post

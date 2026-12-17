@@ -27,10 +27,10 @@ object Guia {
     val hilos = Executors.newFixedThreadPool(3)
     private val cortas = ConcurrentHashMap<String, Pair<Long, List<Programa>>>()
     private val cerrojo = Any()
-    private var xmlLista: String? = null
-    private var xmlHora = 0L
-    private var programas: Map<String, List<Programa>> = emptyMap()
-    private var alias: Map<String, String> = emptyMap()
+    @Volatile private var xmlLista: String? = null
+    @Volatile private var xmlHora = 0L
+    @Volatile private var programas: Map<String, List<Programa>> = emptyMap()
+    @Volatile private var alias: Map<String, String> = emptyMap()
 
     private const val DOCE_HORAS = 12 * 3600 * 1000L
 
@@ -65,12 +65,12 @@ object Guia {
             c.second
         } else {
             if (l.epg.isBlank()) return emptyList()
-            synchronized(cerrojo) {
-                if (xmlLista != l.id || ahora - xmlHora > DOCE_HORAS) return null
-                val clave = if (item.epg.isNotEmpty() && programas.containsKey(item.epg)) item.epg
-                else alias[Datos.normalizar(item.epg)] ?: alias[Datos.normalizar(item.nombre)]
-                programas[clave] ?: emptyList()
-            }
+            if (xmlLista != l.id || ahora - xmlHora > DOCE_HORAS) return null
+            val p = programas
+            val al = alias
+            val clave = if (item.epg.isNotEmpty() && p.containsKey(item.epg)) item.epg
+            else al[Datos.normalizar(item.epg)] ?: al[Datos.normalizar(item.nombre)]
+            p[clave] ?: emptyList()
         }
         return todos.filter { it.fin > ahora }.sortedBy { it.inicio }
     }
@@ -139,12 +139,13 @@ object Guia {
     }
 
     private fun cargarXml(c: Context, l: Lista) {
+        // xmlLista y xmlHora se marcan al terminar: mientras se descarga, la pantalla sigue sin esperar.
         val f = File(c.filesDir, "guia_${l.id}.json")
-        xmlLista = l.id
-        xmlHora = System.currentTimeMillis()
         if (f.exists() && System.currentTimeMillis() - f.lastModified() < DOCE_HORAS) {
             try {
                 leerJson(f.readText())
+                xmlLista = l.id
+                xmlHora = System.currentTimeMillis()
                 return
             } catch (e: Exception) { /* se descarga de nuevo */ }
         }
@@ -155,9 +156,12 @@ object Guia {
                 else ByteArrayInputStream(bytes)
             entrada.use { parsear(it) }
             f.writeText(aJson())
+            xmlLista = l.id
+            xmlHora = System.currentTimeMillis()
         } catch (e: Exception) {
             programas = emptyMap()
             alias = emptyMap()
+            xmlLista = l.id
             xmlHora = System.currentTimeMillis() - DOCE_HORAS + 10 * 60000   // reintenta en 10 minutos
         }
     }
