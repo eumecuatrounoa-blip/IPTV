@@ -5,7 +5,9 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ArrayAdapter
 import android.widget.RadioButton
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -93,6 +95,7 @@ class MainActivity : AppCompatActivity() {
             clave.setText(actual.clave)
         }
         if (actual?.formato == "m3u8") m3u8.isChecked = true else ts.isChecked = true
+        val agente = prepararAgente(v, actual)
 
         val dialogo = AlertDialog.Builder(this)
             .setTitle(if (actual == null) "Nueva cuenta Xtream" else "Editar lista")
@@ -114,8 +117,9 @@ class MainActivity : AppCompatActivity() {
                 actual?.id ?: UUID.randomUUID().toString(),
                 nombre.text.toString().trim().ifEmpty { "Mi lista" }, "xtream", s, u, c,
                 if (m3u8.isChecked) "m3u8" else "ts",
+                agente = Fuente.AGENTES[agente.selectedItemPosition].second,
             )
-            if (actual == null || actual.servidor != l.servidor || actual.usuario != l.usuario || actual.clave != l.clave) {
+            if (actual == null || actual.servidor != l.servidor || actual.usuario != l.usuario || actual.clave != l.clave || actual.agente != l.agente) {
                 Datos.borrarCache(this, l.id)
             }
             Almacen.guardarLista(this, l)
@@ -125,11 +129,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Desplegable "Identificarse como", con la opción guardada elegida. */
+    private fun prepararAgente(v: View, actual: Lista?): Spinner {
+        val sp = v.findViewById<Spinner>(R.id.s_agente)
+        sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, Fuente.AGENTES.map { it.first })
+        val i = Fuente.AGENTES.indexOfFirst { it.second == (actual?.agente ?: "") }
+        sp.setSelection(if (i >= 0) i else 0)
+        return sp
+    }
+
     private fun editarM3u(actual: Lista?) {
         val v = layoutInflater.inflate(R.layout.dialog_m3u, null)
         val nombre = v.findViewById<EditText>(R.id.e_nombre)
         val url = v.findViewById<EditText>(R.id.e_url)
         val epg = v.findViewById<EditText>(R.id.e_epg)
+        val agente = prepararAgente(v, actual)
         if (actual != null) {
             nombre.setText(actual.nombre)
             url.setText(actual.url)
@@ -148,8 +162,9 @@ class MainActivity : AppCompatActivity() {
                 actual?.id ?: UUID.randomUUID().toString(),
                 nombre.text.toString().trim().ifEmpty { "Lista M3U" }, "m3u",
                 url = u, epg = epg.text.toString().trim(),
+                agente = Fuente.AGENTES[agente.selectedItemPosition].second,
             )
-            if (actual == null || actual.url != l.url || actual.epg != l.epg) Datos.borrarCache(this, l.id)
+            if (actual == null || actual.url != l.url || actual.epg != l.epg || actual.agente != l.agente) Datos.borrarCache(this, l.id)
             Almacen.guardarLista(this, l)
             dialogo.dismiss()
             refrescar()

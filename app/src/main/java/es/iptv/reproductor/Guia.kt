@@ -113,7 +113,7 @@ object Guia {
     private fun corta(l: Lista, streamId: String): List<Programa> {
         val clave = "${l.id}|$streamId"
         cortas[clave]?.let { (cuando, ps) -> if (System.currentTimeMillis() - cuando < 15 * 60000) return ps }
-        val o = JSONObject(Fuente.leer(Fuente.api(l, "get_short_epg", "&stream_id=$streamId&limit=12")))
+        val o = JSONObject(Fuente.leer(Fuente.api(l, "get_short_epg", "&stream_id=$streamId&limit=12"), Fuente.agente(l)))
         val arr = o.optJSONArray("epg_listings") ?: JSONArray()
         val ps = ArrayList<Programa>()
         for (i in 0 until arr.length()) {
@@ -149,7 +149,7 @@ object Guia {
             } catch (e: Exception) { /* se descarga de nuevo */ }
         }
         try {
-            val bytes = Fuente.leerBytes(l.epg.trim())
+            val bytes = Fuente.leerBytes(l.epg.trim(), Fuente.agente(l))
             val entrada: InputStream =
                 if (bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) GZIPInputStream(ByteArrayInputStream(bytes))
                 else ByteArrayInputStream(bytes)

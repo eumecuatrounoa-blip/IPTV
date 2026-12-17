@@ -14,7 +14,18 @@ data class FichaSerie(val sinopsis: String, val portada: String, val datos: Stri
 
 /** Descarga de listas: servidores Xtream Codes (player_api.php) y listas M3U. */
 object Fuente {
-    const val AGENTE = "ReproductorIPTV/1.0"
+    /** Por defecto la app se identifica como VLC, que es lo que más servidores aceptan. */
+    const val AGENTE = "VLC/3.0.20 LibVLC/3.0.20"
+
+    /** Opciones de "Identificarse como": nombre visible y User-Agent que se envía ("" = por defecto, VLC). */
+    val AGENTES = listOf(
+        "VLC (por defecto)" to "",
+        "Reproductor IPTV" to "ReproductorIPTV/1.0",
+        "Navegador (Chrome)" to "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+        "OkHttp (genérico de Android)" to "okhttp/4.12.0",
+    )
+
+    fun agente(l: Lista): String = l.agente.ifBlank { AGENTE }
 
     fun base(l: Lista): String {
         val s = l.servidor.trim().trimEnd('/')
@@ -35,14 +46,14 @@ object Fuente {
         else -> ruta(l, "live") + it.id + "." + l.formato
     }
 
-    fun leerBytes(direccion: String): ByteArray {
+    fun leerBytes(direccion: String, agente: String = AGENTE): ByteArray {
         var url = direccion
         repeat(6) {
             val con = URL(url).openConnection() as HttpURLConnection
             con.connectTimeout = 20000
             con.readTimeout = 90000
             con.instanceFollowRedirects = false
-            con.setRequestProperty("User-Agent", AGENTE)
+            con.setRequestProperty("User-Agent", agente)
             val codigo = con.responseCode
             if (codigo in 300..399) {
                 val destino = con.getHeaderField("Location") ?: throw Exception("Redirección sin destino")
@@ -51,6 +62,11 @@ object Fuente {
             } else {
                 if (codigo != 200) {
                     con.disconnect()
+                    if (codigo == 403) throw Exception(
+                        "El servidor ha denegado el acceso (error 403).\n\n" +
+                            "• Puede que el proveedor te haya bloqueado un rato por muchas peticiones seguidas: espera o reinicia el router.\n" +
+                            "• O que no acepte esta app: en Opciones de la lista → Editar datos, cambia «Identificarse como» (prueba VLC)."
+                    )
                     throw Exception("El servidor respondió con el código $codigo")
                 }
                 return con.inputStream.use { it.readBytes() }
@@ -59,7 +75,7 @@ object Fuente {
         throw Exception("Demasiadas redirecciones")
     }
 
-    fun leer(direccion: String): String = String(leerBytes(direccion), Charsets.UTF_8)
+    fun leer(direccion: String, agente: String = AGENTE): String = String(leerBytes(direccion, agente), Charsets.UTF_8)
 
     private fun arreglo(texto: String): JSONArray {
         val t = texto.trim()
@@ -71,7 +87,7 @@ object Fuente {
 
     private fun comprobarCuenta(l: Lista) {
         val info = try {
-            JSONObject(leer(api(l, null)))
+            JSONObject(leer(api(l, null), agente(l)))
         } catch (e: org.json.JSONException) {
             throw Exception("El servidor no parece un servidor Xtream")
         }
@@ -87,7 +103,7 @@ object Fuente {
             "series" -> "get_series_categories" to "get_series"
             else -> "get_live_categories" to "get_live_streams"
         }
-        val cats = arreglo(leer(api(l, accionGrupos)))
+        val cats = arreglo(leer(api(l, accionGrupos), agente(l)))
         val grupos = mutableListOf<Grupo>()
         for (i in 0 until cats.length()) {
             val o = cats.getJSONObject(i)
@@ -95,7 +111,7 @@ object Fuente {
         }
         val ids = grupos.map { it.id }.toHashSet()
 
-        val lista = arreglo(leer(api(l, accionItems)))
+        val lista = arreglo(leer(api(l, accionItems), agente(l)))
         val items = ArrayList<Item>(lista.length())
         var sinGrupo = false
         for (i in 0 until lista.length()) {
@@ -114,7 +130,7 @@ object Fuente {
 
     /** Temporadas y episodios de una serie Xtream, con su sinopsis. */
     fun serie(l: Lista, serieId: String): FichaSerie {
-        val o = JSONObject(leer(api(l, "get_series_info", "&series_id=$serieId")))
+        val o = JSONObject(leer(api(l, "get_series_info", "&series_id=$serieId"), agente(l)))
         val info = o.optJSONObject("info")
         val sinopsis = info?.optString("plot").orEmpty().let { if (it == "null") "" else it }
         val portada = info?.optString("cover").orEmpty().let { if (it == "null") "" else it }
@@ -149,7 +165,7 @@ object Fuente {
 
     /** Lista M3U: #EXTINF con group-title, tvg-id y el enlace en la línea siguiente. */
     private fun m3u(l: Lista): Contenido {
-        val texto = leer(l.url.trim())
+        val texto = leer(l.url.trim(), agente(l))
         if (!texto.trimStart().startsWith("#EXTM3U")) throw Exception("El enlace no es una lista M3U")
         val grupos = LinkedHashMap<String, Grupo>()
         val items = ArrayList<Item>()

@@ -85,7 +85,7 @@ object Comprobador {
                 con.connectTimeout = 7000
                 con.readTimeout = 7000
                 con.instanceFollowRedirects = false
-                con.setRequestProperty("User-Agent", Fuente.AGENTE)
+                con.setRequestProperty("User-Agent", Fuente.agente(l))
                 val codigo = con.responseCode
                 if (codigo in 300..399) {
                     url = URL(URL(url), con.getHeaderField("Location") ?: return false).toString()
@@ -145,7 +145,7 @@ object Comprobador {
             ejecutor.execute {
                 if (cancelado.get()) return@execute
                 if (!funciona(l, c)) fallan.add(c)
-                if (l.tipo == "xtream") Thread.sleep(300)
+                if (l.tipo == "xtream") Thread.sleep(1200)
                 val n = hechos.incrementAndGet()
                 principal.post {
                     texto.text = "Comprobando $n de ${canales.size}…  (no responden: ${fallan.size})"

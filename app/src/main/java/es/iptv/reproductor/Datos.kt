@@ -20,6 +20,8 @@ data class Lista(
     val formato: String = "ts",
     val url: String = "",
     val epg: String = "",
+    /** Cómo se identifica la app ante el servidor (User-Agent). Vacío: el de la app. */
+    val agente: String = "",
 )
 
 data class Grupo(val id: String, val nombre: String)
@@ -60,7 +62,7 @@ object Almacen {
             Lista(
                 o.getString("id"), o.optString("nombre"), o.optString("tipo", "xtream"),
                 o.optString("servidor"), o.optString("usuario"), o.optString("clave"),
-                o.optString("formato", "ts"), o.optString("url"), o.optString("epg"),
+                o.optString("formato", "ts"), o.optString("url"), o.optString("epg"), o.optString("agente"),
             )
         }.toMutableList()
     }
@@ -73,7 +75,7 @@ object Almacen {
             a.put(
                 JSONObject().put("id", it.id).put("nombre", it.nombre).put("tipo", it.tipo)
                     .put("servidor", it.servidor).put("usuario", it.usuario).put("clave", it.clave)
-                    .put("formato", it.formato).put("url", it.url).put("epg", it.epg)
+                    .put("formato", it.formato).put("url", it.url).put("epg", it.epg).put("agente", it.agente)
             )
         }
         p(c).edit().putString("listas", a.toString()).apply()

@@ -150,7 +150,7 @@ class PlayerActivity : AppCompatActivity() {
         val elementos = Datos.reproduccion
         if (elementos.isEmpty()) { finish(); return }
         val http = DefaultHttpDataSource.Factory()
-            .setUserAgent(Fuente.AGENTE)
+            .setUserAgent(Fuente.agente(lista))
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(30000)
