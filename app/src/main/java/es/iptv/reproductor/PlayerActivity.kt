@@ -121,6 +121,20 @@ class PlayerActivity : AppCompatActivity() {
         if (sec == "tv") {
             vista.useController = false
             toque.setOnClickListener { if (panel.visibility == View.VISIBLE) cerrarPanel() else alternarBarra() }
+            // Móvil: deslizar hacia arriba = canal siguiente; hacia abajo = canal anterior. Un toque, la barra.
+            val gestos = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: android.view.MotionEvent) = true
+                override fun onSingleTapUp(e: android.view.MotionEvent): Boolean { toque.performClick(); return true }
+                override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                    if (e1 == null || panel.visibility == View.VISIBLE) return false
+                    val dy = e2.y - e1.y
+                    val dx = e2.x - e1.x
+                    if (Math.abs(dy) < this@PlayerActivity.dp(60) || Math.abs(dy) < Math.abs(dx) * 1.5f) return false
+                    zapear(if (dy < 0) 1 else -1)
+                    return true
+                }
+            })
+            toque.setOnTouchListener { _, e -> gestos.onTouchEvent(e) }
             findViewById<View>(R.id.b_botones).visibility = if (Ui.esTactil(this)) View.VISIBLE else View.GONE
             findViewById<Button>(R.id.b_canales).setOnClickListener { abrirPanel() }
             findViewById<Button>(R.id.b_guia).apply { text = "Opciones"; setOnClickListener { opciones() } }
