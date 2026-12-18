@@ -103,6 +103,19 @@ object Fuente {
     fun descargar(l: Lista, sec: String): Contenido =
         if (l.tipo == "m3u") m3u(l) else xtream(l, sec)
 
+    /**
+     * Conexiones en uso y máximas de una cuenta Xtream (user_info: active_cons / max_connections),
+     * o null si no es Xtream o el servidor no lo dice.
+     */
+    fun conexiones(l: Lista): Pair<Int, Int>? = try {
+        if (l.tipo != "xtream") null else {
+            val u = JSONObject(leer(api(l, null), agente(l))).optJSONObject("user_info")
+            val enUso = u?.optString("active_cons")?.trim()?.toIntOrNull()
+            val maximo = u?.optString("max_connections")?.trim()?.toIntOrNull()
+            if (enUso == null || maximo == null || maximo <= 0) null else enUso to maximo
+        }
+    } catch (e: Exception) { null }
+
     private fun comprobarCuenta(l: Lista) {
         val info = try {
             JSONObject(leer(api(l, null), agente(l)))

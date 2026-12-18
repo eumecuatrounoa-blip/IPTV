@@ -183,11 +183,50 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (::vista.isInitialized) iniciar()
+        if (::vista.isInitialized) comprobarYEmpezar()
+    }
+
+    private var turno = 0
+    private var aviso: androidx.appcompat.app.AlertDialog? = null
+
+    /**
+     * Antes de abrir la emisión se pregunta al servidor cuántas conexiones de la cuenta están en uso.
+     * Si ya están todas (la lista se está viendo en otro aparato), no se reproduce: abrir otra haría que
+     * el servidor cortara o bloqueara. Si no se puede saber (lista M3U, servidor que no lo dice), se reproduce.
+     */
+    private fun comprobarYEmpezar() {
+        if (lista.tipo != "xtream") { iniciar(); return }
+        val mio = ++turno
+        mostrarRotulo("Comprobando conexiones…", 1500)
+        Thread {
+            var c = Fuente.conexiones(lista)
+            // El servidor tarda unos segundos en dar por cerrada una conexión recién terminada (la nuestra, al
+            // volver al reproductor): antes de avisar se vuelve a mirar.
+            if (c != null && c.first >= c.second) { Thread.sleep(4000); c = Fuente.conexiones(lista) }
+            runOnUiThread {
+                if (mio != turno || isFinishing || isDestroyed || player != null) return@runOnUiThread
+                if (c != null && c.first >= c.second) avisarOcupada(c.second) else iniciar()
+            }
+        }.start()
+    }
+
+    private fun avisarOcupada(maximo: Int) {
+        aviso?.dismiss()
+        val cuantas = if (maximo == 1) "1 conexión" else "$maximo conexiones"
+        aviso = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("La lista se está viendo en otro aparato")
+            .setMessage("Tu cuenta permite $cuantas a la vez y ya están en uso. Para la reproducción en el otro aparato, espera unos segundos y pulsa Reintentar.\n\nSi se abriera otra, el servidor podría cortar o bloquear la cuenta.")
+            .setPositiveButton("Reintentar") { _, _ -> comprobarYEmpezar() }
+            .setNegativeButton("Salir") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
     }
 
     override fun onStop() {
         super.onStop()
+        turno++
+        aviso?.dismiss()
+        aviso = null
         reloj.removeCallbacks(guardarCada)
         guardarProgreso()
         player?.let {
