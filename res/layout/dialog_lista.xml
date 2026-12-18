@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <EditText
+            android:id="@+id/e_nombre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Nombre (ej. Casa)"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/e_servidor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Servidor (ej. http://servidor.com:8080)"
+            android:inputType="textUri" />
+
+        <EditText
+            android:id="@+id/e_usuario"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Usuario"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/e_clave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Contraseña"
+            android:inputType="textPassword" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp"
+            android:text="Formato de los canales (si uno no va, prueba el otro)" />
+
+        <RadioGroup
+            android:id="@+id/rg_formato"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/r_ts"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TS" />
+
+            <RadioButton
+                android:id="@+id/r_m3u8"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:text="M3U8 (HLS)" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp"
+            android:text="Identificarse como (cámbialo si el servidor da error 403)" />
+
+        <Spinner
+            android:id="@+id/s_agente"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <EditText
+            android:id="@+id/e_agente"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Otro User-Agent (solo si eliges «Otro»)"
+            android:inputType="text"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>
