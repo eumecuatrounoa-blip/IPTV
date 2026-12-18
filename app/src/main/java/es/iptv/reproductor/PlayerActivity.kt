@@ -76,6 +76,7 @@ class PlayerActivity : AppCompatActivity() {
     private var reintentos = 0
     private var reintentosVod = 0
     private val probadas = HashSet<String>()
+    private var volviendo = false
     // Solo episodios: la serie a la que pertenecen (para "Seguir viendo").
     private var serieId = ""
     private var serieNombre = ""
@@ -223,6 +224,22 @@ class PlayerActivity : AppCompatActivity() {
         p.repeatMode = if (sec == "tv") Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
         p.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (sec == "tv") {
+                    // Un directo que el servidor corta "limpiamente" acaba como si fuera un vídeo y el reproductor
+                    // saltaría al canal siguiente (La 1 -> La 2). Se vuelve al mismo canal y se trata como un corte.
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && ultimoIndice in 0 until p.mediaItemCount) {
+                        volviendo = true
+                        p.seekToDefaultPosition(ultimoIndice)
+                        reloj.post { reconectar() }
+                        return
+                    }
+                    // Vuelta al canal o cambio a otra versión del mismo: no es un cambio de canal del usuario.
+                    if (volviendo || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                        volviendo = false
+                        presentar(p.currentMediaItemIndex)
+                        return
+                    }
+                }
                 reintentos = 0
                 probadas.clear()
                 // Un episodio que acaba solo y da paso al siguiente queda como visto.
@@ -336,7 +353,11 @@ class PlayerActivity : AppCompatActivity() {
         }
         val canales = Datos.items("tv")
         Thread {
-            val alt = Orden.candidatas(canales).firstOrNull { g -> g.any { it.id == item.id } }?.firstOrNull { it.id !in probadas }
+            // Solo versiones del MISMO canal (mismo dial de Movistar), de más a menos estable. Si el canal no está
+            // en los diales, las que tienen exactamente el mismo nombre limpio ("la 1" HD / FHD / SD...).
+            val grupo = Orden.candidatas(canales).firstOrNull { g -> g.any { it.id == item.id } }
+                ?: Orden.limpiar(item.nombre).let { n -> if (n.isEmpty()) emptyList() else canales.filter { Orden.limpiar(it.nombre) == n }.sortedBy { Orden.rango(it.nombre) } }
+            val alt = grupo.firstOrNull { it.id !in probadas && it.id != item.id }
             runOnUiThread {
                 val pp = player ?: return@runOnUiThread
                 if (isDestroyed || pp.currentMediaItemIndex != i) return@runOnUiThread
