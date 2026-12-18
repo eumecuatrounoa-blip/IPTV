@@ -362,7 +362,7 @@ class PlayerActivity : AppCompatActivity() {
         if (reintentos < 2) {
             reintentos++
             mostrarRotulo("Reconectando…", 2500)
-            reloj.postDelayed({ player?.let { it.seekToDefaultPosition(i); it.prepare(); it.play() } }, 1500)
+            reloj.postDelayed({ player?.let { it.stop(); it.seekToDefaultPosition(i); it.prepare(); it.play() } }, 1500)
             return
         }
         val canales = Datos.items("tv")
@@ -379,6 +379,7 @@ class PlayerActivity : AppCompatActivity() {
                 probadas.add(alt.id)
                 reintentos = 0
                 mostrarRotulo("Cambiando a otra versión: " + alt.nombre, 4000)
+                pp.stop()
                 pp.replaceMediaItem(i, elementoDe(alt, i))
                 pp.seekToDefaultPosition(i)
                 pp.prepare()
@@ -517,6 +518,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun cambiarA(pos: Int) {
         val p = player ?: return
+        // Cierra la emisión actual antes de abrir la nueva: el servidor no llega a ver dos conexiones a la vez.
+        p.stop()
         p.seekToDefaultPosition(pos)
         if (p.playbackState == Player.STATE_IDLE) p.prepare()
         p.playWhenReady = true
@@ -524,6 +527,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun zapear(paso: Int) {
         val p = player ?: return
+        p.stop()
         if (paso > 0) p.seekToNextMediaItem() else p.seekToPreviousMediaItem()
         if (p.playbackState == Player.STATE_IDLE) p.prepare()
         p.playWhenReady = true

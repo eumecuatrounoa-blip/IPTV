@@ -158,7 +158,7 @@ class InicioActivity : AppCompatActivity() {
         val opciones = listOf<Pair<String, () -> Unit>>(
             "Ocultar lo que no está en castellano" to { conTodo { Idioma.ocultarNoCastellano(this, lista) { repintar() } } },
             "Ocultar grupos y canales" to { organizar() },
-            "Buscar versión más estable de canales" to { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } },
+            "Buscar versión más estable de canales" to { avisoConexiones { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } } },
             "Actualizar la lista" to { Datos.borrarCache(this, lista.id); repintar() },
             "Copia de seguridad: guardar" to { guardarCopia() },
             "Copia de seguridad: recuperar" to { recuperarCopia() },
@@ -166,6 +166,15 @@ class InicioActivity : AppCompatActivity() {
             "Buscar actualizaciones de la app" to { Actualizador.comprobar(this, avisarSiNoHay = true) },
         )
         Dialogos.menu(this, "Ajustes · " + lista.nombre + " · v1." + BuildConfig.VERSION_CODE, opciones.map { it.first }) { i -> opciones[i].second() }
+    }
+
+    /** La búsqueda abre conexiones de prueba: si la lista se está viendo en otro aparato, el servidor podría cortarla. */
+    private fun avisoConexiones(seguir: () -> Unit) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Buscar versión más estable")
+            .setMessage("Se prueban los canales de uno en uno. Si estás viendo esta lista en otro aparato, para la emisión antes: el servidor podría cortarla al ver varias conexiones.")
+            .setPositiveButton("Empezar") { _, _ -> seguir() }
+            .setNegativeButton("Cancelar", null).show()
     }
 
     private fun guardarCopia() {

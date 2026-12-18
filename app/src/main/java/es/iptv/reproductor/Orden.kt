@@ -173,7 +173,8 @@ object Comprobador {
             ejecutor.execute {
                 if (cancelado.get()) return@execute
                 if (!funciona(l, c)) fallan.add(c)
-                if (l.tipo == "xtream") Thread.sleep(1200)
+                // Pausa entre pruebas para que el servidor dé por cerrada la conexión anterior antes de abrir otra.
+                if (l.tipo == "xtream") Thread.sleep(2000)
                 val n = hechos.incrementAndGet()
                 principal.post {
                     texto.text = "Comprobando $n de ${canales.size}…  (no responden: ${fallan.size})"
@@ -266,6 +267,9 @@ object Comprobador {
         val prefs = a.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("estables_${l.id}", 0) < 24 * 3600 * 1000L) return
         if (enMarcha != null || !Datos.tiene(l.id, "tv")) return
+        // Solo en la tele / Fire TV: en el móvil es fácil que la lista se esté viendo a la vez en la tele,
+        // y las conexiones de prueba podrían hacer que el servidor corte esa emisión por conexiones múltiples.
+        if (Ui.esTactil(a)) return
         val cancelado = AtomicBoolean(false)
         enMarcha = cancelado
         val ctx = a.applicationContext
