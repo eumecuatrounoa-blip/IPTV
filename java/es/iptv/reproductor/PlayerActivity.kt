@@ -27,6 +27,8 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -116,6 +118,10 @@ class PlayerActivity : AppCompatActivity() {
         bBarra = findViewById(R.id.b_barra)
         bSiguiente = findViewById(R.id.b_siguiente)
         panel = findViewById(R.id.panel)
+        (barra.parent as View).addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val ancho = maxOf((v.width * 0.72f).toInt(), dp(340)).coerceAtMost(v.width - dp(32))
+            if (ancho > 0 && barra.layoutParams.width != ancho) barra.post { barra.layoutParams = barra.layoutParams.apply { width = ancho } }
+        }
         pLista = findViewById(R.id.p_lista)
 
         if (sec == "tv") {
@@ -255,7 +261,7 @@ class PlayerActivity : AppCompatActivity() {
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(30000)
         val p = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(http).setLoadErrorHandlingPolicy(PausaEntreReintentos()))
             .build()
 
         // Audio en castellano si lo hay; el formato de imagen elegido la última vez.
@@ -281,6 +287,7 @@ class PlayerActivity : AppCompatActivity() {
                     // Un directo que el servidor corta "limpiamente" acaba como si fuera un vídeo y el reproductor
                     // saltaría al canal siguiente (La 1 -> La 2). Se vuelve al mismo canal y se trata como un corte.
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && ultimoIndice in 0 until p.mediaItemCount) {
+                        p.stop()
                         volviendo = true
                         p.seekToDefaultPosition(ultimoIndice)
                         reloj.post { reconectar() }
@@ -295,6 +302,8 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 reintentos = 0
                 probadas.clear()
+                intento++          // un cambio de canal del usuario anula la reconexión en curso
+                reconectando = false
                 // Un episodio que acaba solo y da paso al siguiente queda como visto.
                 if (sec == "episodio" && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                     Datos.reproduccion.getOrNull(ultimoIndice)?.let { registrar(it, 1, 1) }
@@ -389,42 +398,70 @@ class PlayerActivity : AppCompatActivity() {
         reloj.postDelayed(irANumero, 1500)
     }
 
+    private var reconectando = false
+    private var intento = 0
+
     /**
-     * El canal ha fallado: se reintenta dos veces y, si sigue sin ir, se pasa a otra versión del mismo canal
-     * (otra resolución u otra fuente de la lista), aunque esté oculta.
+     * El canal ha fallado: se cierra la conexión, se espera a que el servidor la dé por terminada y se reintenta
+     * dos veces; si sigue sin ir, se pasa a otra versión del MISMO canal (otra calidad), aunque esté oculta.
+     * Esperar es importante: si se abre otra conexión mientras el servidor aún cuenta la anterior, lo ve como
+     * dos conexiones a la vez y puede bloquear la cuenta.
      */
     private fun reconectar() {
         val p = player ?: return
+        if (reconectando) return
         val i = p.currentMediaItemIndex
         val item = Datos.reproduccion.getOrNull(i) ?: return
         probadas.add(item.id)
-        if (reintentos < 2) {
-            reintentos++
-            mostrarRotulo("Reconectando…", 2500)
-            reloj.postDelayed({ player?.let { it.stop(); it.seekToDefaultPosition(i); it.prepare(); it.play() } }, 1500)
-            return
-        }
+        p.stop()
+        reconectando = true
+        val mio = ++intento
+        val cambiar = reintentos >= 2
+        if (!cambiar) reintentos++
+        mostrarRotulo(if (cambiar) "Buscando otra calidad del canal…" else "Reconectando…", 8000)
         val canales = Datos.items("tv")
+        val l = lista
         Thread {
-            // Solo versiones del MISMO canal (mismo dial de Movistar), de más a menos estable. Si el canal no está
-            // en los diales, las que tienen exactamente el mismo nombre limpio ("la 1" HD / FHD / SD...).
-            val grupo = Orden.candidatas(canales).firstOrNull { g -> g.any { it.id == item.id } }
-                ?: Orden.limpiar(item.nombre).let { n -> if (n.isEmpty()) emptyList() else canales.filter { Orden.limpiar(it.nombre) == n }.sortedBy { Orden.rango(it.nombre) } }
-            val alt = grupo.firstOrNull { it.id !in probadas && it.id != item.id }
+            var alt: Item? = null
+            if (cambiar) {
+                // Solo versiones del mismo canal (mismo dial de Movistar), de más a menos estable. Si no está en
+                // los diales, las que tienen exactamente el mismo nombre limpio ("la 1" HD / FHD / SD...).
+                val grupo = Orden.candidatas(canales).firstOrNull { g -> g.any { it.id == item.id } }
+                    ?: Orden.limpiar(item.nombre).let { n -> if (n.isEmpty()) emptyList() else canales.filter { Orden.limpiar(it.nombre) == n }.sortedBy { Orden.rango(it.nombre) } }
+                alt = grupo.firstOrNull { it.id !in probadas && it.id != item.id }
+            }
+            if (!cambiar || alt != null) esperarConexionLibre(l)
             runOnUiThread {
+                if (mio != intento) return@runOnUiThread
+                reconectando = false
                 val pp = player ?: return@runOnUiThread
                 if (isDestroyed || pp.currentMediaItemIndex != i) return@runOnUiThread
-                if (alt == null) { mostrarRotulo("Este canal no emite ahora mismo", 5000); return@runOnUiThread }
-                probadas.add(alt.id)
+                if (!cambiar) {
+                    pp.seekToDefaultPosition(i); pp.prepare(); pp.play()
+                    return@runOnUiThread
+                }
+                val a = alt
+                if (a == null) { mostrarRotulo("Este canal no emite ahora mismo", 5000); return@runOnUiThread }
+                probadas.add(a.id)
                 reintentos = 0
-                mostrarRotulo("Cambiando a otra versión: " + alt.nombre, 4000)
-                pp.stop()
-                pp.replaceMediaItem(i, elementoDe(alt, i))
+                mostrarRotulo("Cambiando a otra calidad: " + a.nombre, 4000)
+                pp.replaceMediaItem(i, elementoDe(a, i))
                 pp.seekToDefaultPosition(i)
                 pp.prepare()
                 pp.play()
             }
         }.start()
+    }
+
+    /** Espera (en segundo plano) a que el servidor libere la conexión anterior: unos segundos y, con Xtream, hasta ver una libre. */
+    private fun esperarConexionLibre(l: Lista) {
+        Thread.sleep(3000)
+        if (l.tipo != "xtream") return
+        repeat(8) {
+            val c = Fuente.conexiones(l) ?: return
+            if (c.first < c.second) return
+            Thread.sleep(3000)
+        }
     }
 
     /** Opciones del reproductor: programación (TV), audio, subtítulos y formato de imagen. */
@@ -613,5 +650,17 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         reloj.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+}
+
+/**
+ * Reintentos internos del reproductor: como mucho uno por fallo y con 3 s de pausa. Por defecto reintenta varias
+ * veces casi seguidas, y cada intento es una conexión nueva que el servidor puede contar como simultánea.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class PausaEntreReintentos : DefaultLoadErrorHandlingPolicy(1) {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        val base = super.getRetryDelayMsFor(loadErrorInfo)
+        return if (base == C.TIME_UNSET) C.TIME_UNSET else 3000L
     }
 }
