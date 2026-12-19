@@ -124,6 +124,7 @@ class InicioActivity : AppCompatActivity() {
             Thread {
                 try {
                     Thread.sleep(2500)
+                    Fuente.caducidad(ctx, l)   // para mostrar la caducidad en Ajustes
                     val secs = if (l.tipo == "xtream") listOf("tv", "pelis", "series") else listOf("tv")
                     for (s in secs) if (Datos.tiene(l.id, s) || Datos.cargar(ctx, l.id, s)) Datos.nombresNormalizados(s)
                 } catch (e: Exception) { /* se cargará al abrir la sección */ }
@@ -184,6 +185,8 @@ class InicioActivity : AppCompatActivity() {
     private fun marcar() = entradas.forEach { (k, v) -> v.isSelected = k == actual }
 
     fun nombreLista(): String = lista.nombre
+
+    fun textoCaducidad(): String? = Fuente.textoCaducidad(Fuente.caducidadGuardada(this, lista))?.first
 
     /** Opciones de Ajustes, por secciones (las muestra AjustesFragment). */
     fun opcionesAjustes(): List<Pair<String, List<OpcionAjuste>>> {

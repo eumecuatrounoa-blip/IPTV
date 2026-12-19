@@ -116,6 +116,40 @@ object Fuente {
         }
     } catch (e: Exception) { null }
 
+    /**
+     * Fecha de caducidad de una cuenta Xtream (user_info.exp_date), en milisegundos; 0 si no caduca.
+     * null si no se ha podido saber. Se guarda para mostrarla al momento la próxima vez.
+     */
+    fun caducidad(c: android.content.Context, l: Lista): Long? {
+        if (l.tipo != "xtream") return null
+        val u = try { JSONObject(leer(api(l, null), agente(l))).optJSONObject("user_info") } catch (e: Exception) { null } ?: return null
+        val exp = u.optString("exp_date").trim()
+        val ms = if (exp.isEmpty() || exp == "null" || exp == "0") 0L else (exp.toLongOrNull() ?: return null) * 1000L
+        c.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE).edit()
+            .putLong("venc_" + l.id, ms).putLong("venc_t_" + l.id, System.currentTimeMillis()).apply()
+        return ms
+    }
+
+    /** La última caducidad conocida (sin conectarse): ms, 0 = sin caducidad, null = aún no se sabe. */
+    fun caducidadGuardada(c: android.content.Context, l: Lista): Long? {
+        val p = c.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE)
+        return if (p.contains("venc_" + l.id)) p.getLong("venc_" + l.id, 0L) else null
+    }
+
+    /** Texto para mostrar la caducidad y si hay que avisar (caducada o quedan 15 días o menos). */
+    fun textoCaducidad(ms: Long?): Pair<String, Boolean>? {
+        if (ms == null) return null
+        if (ms == 0L) return "Sin caducidad" to false
+        val fecha = java.text.SimpleDateFormat("d 'de' MMMM 'de' yyyy", java.util.Locale("es", "ES")).format(java.util.Date(ms))
+        val dias = Math.ceil((ms - System.currentTimeMillis()) / 86_400_000.0).toLong()
+        return when {
+            dias < 0 -> "Caducada el $fecha" to true
+            dias == 0L -> "Caduca hoy" to true
+            dias <= 15 -> "Caduca el $fecha · quedan $dias días" to true
+            else -> "Caduca el $fecha" to false
+        }
+    }
+
     private fun comprobarCuenta(l: Lista) {
         val info = try {
             JSONObject(leer(api(l, null), agente(l)))

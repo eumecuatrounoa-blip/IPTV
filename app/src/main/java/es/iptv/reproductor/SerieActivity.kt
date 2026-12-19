@@ -174,6 +174,7 @@ class EpisodioAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapt
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val h = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_episodio, parent, false))
         Ui.zoomAlFoco(h.zona, 1f)
+        (h.logo.parent as? View)?.clipToOutline = true   // miniatura con esquinas redondeadas
         return h
     }
 

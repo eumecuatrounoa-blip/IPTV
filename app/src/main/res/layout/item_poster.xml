@@ -20,6 +20,7 @@
         android:padding="3dp">
 
         <FrameLayout
+            android:id="@+id/cartel"
             android:layout_width="118dp"
             android:layout_height="177dp"
             android:background="@drawable/logo_bg"

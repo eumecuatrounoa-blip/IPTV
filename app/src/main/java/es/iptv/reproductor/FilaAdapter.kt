@@ -18,6 +18,8 @@ data class Fila(
     var oculto: Boolean = false,
     var estado: String? = null,
     val cabecera: Boolean = false,
+    /** Estado en rojo sin atenuar la fila (p. ej. una lista caducada o a punto de caducar). */
+    var alerta: Boolean = false,
 )
 
 /** Lista sencilla que se maneja igual con el dedo que con el mando. */
@@ -67,7 +69,7 @@ class FilaAdapter(
         h.subtitulo.visibility = if (f.subtitulo.isNullOrEmpty()) View.GONE else View.VISIBLE
         h.estado.visibility = if (f.estado == null) View.GONE else View.VISIBLE
         h.estado.text = f.estado ?: ""
-        h.estado.setTextColor(if (f.oculto) 0xFFFF6B5E.toInt() else 0xFF6FD08C.toInt())
+        h.estado.setTextColor(if (f.oculto || f.alerta) 0xFFFF6B5E.toInt() else 0xFF34C759.toInt())
         h.titulo.alpha = if (f.oculto) 0.45f else 1f
         h.subtitulo.alpha = if (f.oculto) 0.45f else 1f
         h.zona.isFocusable = !f.cabecera

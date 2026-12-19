@@ -80,9 +80,30 @@ class MainActivity : AppCompatActivity() {
         val ls = Almacen.listas(this)
         adaptador.mostrar(ls.map {
             val sub = if (it.tipo == "m3u") "Lista M3U" + (if (it.epg.isNotBlank()) " · con guía" else "") else it.usuario + " · " + it.servidor
-            Fila(it.id, it.nombre, sub)
+            val venc = Fuente.textoCaducidad(Fuente.caducidadGuardada(this, it))
+            Fila(it.id, it.nombre, sub, estado = venc?.first, alerta = venc?.second ?: false)
         })
+        // Caducidad al día: se consulta al servidor de cada cuenta Xtream y se repinta al llegar.
+        if (!consultando) {
+            consultando = true
+            val ctx = applicationContext
+            Thread {
+                ls.filter { it.tipo == "xtream" }.forEach { Fuente.caducidad(ctx, it) }
+                runOnUiThread { consultando = false; if (!isDestroyed) repintarCaducidad() }
+            }.start()
+        }
         vacio.visibility = if (ls.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private var consultando = false
+
+    private fun repintarCaducidad() {
+        val ls = Almacen.listas(this)
+        adaptador.mostrar(ls.map {
+            val sub = if (it.tipo == "m3u") "Lista M3U" + (if (it.epg.isNotBlank()) " · con guía" else "") else it.usuario + " · " + it.servidor
+            val venc = Fuente.textoCaducidad(Fuente.caducidadGuardada(this, it))
+            Fila(it.id, it.nombre, sub, estado = venc?.first, alerta = venc?.second ?: false)
+        })
     }
 
     private fun anadir() {

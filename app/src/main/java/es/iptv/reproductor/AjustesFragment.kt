@@ -29,7 +29,8 @@ class AjustesFragment : Fragment() {
             androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.Titulo)
         })
         caja.addView(TextView(c).apply {
-            text = act.nombreLista() + " · Versión 1." + BuildConfig.VERSION_CODE
+            text = act.nombreLista() + " · Versión 1." + BuildConfig.VERSION_CODE +
+                (act.textoCaducidad()?.let { " · $it" } ?: "")
             setTextColor(androidx.core.content.ContextCompat.getColor(c, R.color.suave))
             textSize = 14f
             setPadding(0, c.dp(4), 0, 0)
