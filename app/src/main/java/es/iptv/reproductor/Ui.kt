@@ -102,6 +102,8 @@ object Ui {
     fun animarCartel(zona: View, cartel: View, escala: Float = 1.1f) {
         cartel.clipToOutline = true
         zona.outlineProvider = null
+        // Sin el recuadro gris que Android pone por defecto al enfocar (tapaba las esquinas redondeadas).
+        if (android.os.Build.VERSION.SDK_INT >= 26) zona.defaultFocusHighlightEnabled = false
         zona.setOnFocusChangeListener { x, foco ->
             x.translationZ = if (foco) 6f else 0f
             cartel.animate().translationZ(if (foco) x.context.dp(14).toFloat() else 0f).setDuration(220).start()
