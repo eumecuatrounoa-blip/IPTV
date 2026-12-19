@@ -52,14 +52,27 @@ object Logos {
     private val PREFIJO_VOD = Regex("""^\s*(?:[\[(|]?\s*[A-Z]{2,3}\s*[\])|]\s*|[A-Z]{2,3}\s*[:|]\s*|[A-Z]{2,3}\s+-\s+)+""")
     private val ANIO = Regex("""\s*[(\[]((?:19|20)\d{2})[)\]]\s*$""")
 
-    /** "ES - Un plan perfecto (2026)" -> ("Un plan perfecto", "2026"). */
-    fun tituloVod(n: String): Pair<String, String?> {
+    // Etiquetas de calidad o idioma: entre corchetes/paréntesis (cualquier forma), o sueltas al final solo en MAYÚSCULAS
+    // (así "Un amor nuevo" no pierde "nuevo").
+    private val ETIQUETA_VOD = "4K|8K|UHD|FHD|HD|SD|HDR10\\+?|HDR|DV|DOLBY VISION|1080P|720P|2160P|HEVC|H\\.?26[45]|X26[45]|MULTI(?:[ -]?SUB)?|MULTIAUDIO|DUAL(?:[ -]?AUDIO)?|VOSE|VOS|VO|SUB(?:S|TITULADA|TITULADO)?|LAT(?:INO)?|CAST(?:ELLANO)?|ESP(?:A[NÑ]OL)?|SPANISH|ESTRENO|NUEVO|NEW|CAM|TS|SCREENER"
+    private val ETIQUETA_VOD_CAJA = Regex("""(?i)\s*[\[(](?:\s*(?:$ETIQUETA_VOD)\s*[,/|+ -]*)+[\])]""")
+    private val ETIQUETA_VOD_FINAL = Regex("""(?:\s+[-|]?\s*(?:$ETIQUETA_VOD))+\s*$""")
+
+    /** "ES - Un plan perfecto [4K] (2026)" -> ("Un plan perfecto", "2026"). */
+    fun tituloVod(n: String): Pair<String, String?> = cacheVod.getOrPut(n) {
         var s = PREFIJO_VOD.replace(SUPERINDICES.replace(n, " "), "").trim()
-        val m = ANIO.find(s)
-        val anio = m?.groupValues?.get(1)
-        if (m != null) s = s.substring(0, m.range.first).trim()
-        return (s.ifEmpty { n.trim() }) to anio
+        s = ETIQUETA_VOD_CAJA.replace(s, "").trim()
+        var anio: String? = null
+        repeat(2) {
+            ANIO.find(s)?.let { m -> anio = anio ?: m.groupValues[1]; s = s.substring(0, m.range.first).trim() }
+            s = ETIQUETA_VOD_FINAL.replace(s, "").trim().trimEnd('-', '|', ':').trim()
+        }
+        (s.ifEmpty { n.trim() }) to anio
     }
+
+    fun titulo(n: String) = tituloVod(n).first
+
+    private val cacheVod = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String?>>()
 
     private val cacheLogo = java.util.concurrent.ConcurrentHashMap<String, String>()
 

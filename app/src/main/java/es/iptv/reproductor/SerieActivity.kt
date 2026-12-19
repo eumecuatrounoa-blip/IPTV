@@ -44,7 +44,7 @@ class SerieActivity : AppCompatActivity() {
         portada = intent.getStringExtra("portada") ?: ""
         reanudarAlCargar = savedInstanceState == null && intent.getBooleanExtra("reanudar", false)
 
-        findViewById<TextView>(R.id.titulo).text = nombre
+        findViewById<TextView>(R.id.titulo).text = Logos.titulo(nombre)
         val logo = findViewById<ImageView>(R.id.logo)
         val inicial = findViewById<TextView>(R.id.inicial)
         val fondo = findViewById<ImageView>(R.id.fondo)

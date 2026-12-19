@@ -146,7 +146,7 @@ class BuscarFragment : Fragment() {
             val filas = r.map { (sec, it) ->
                 val tipo = when (sec) { "pelis" -> "Película"; "series" -> "Serie"; else -> "Canal" }
                 val nota = if (it.nota > 0f) "  ·  ★ " + String.format("%.1f", it.nota) else ""
-                Fila(sec + "|" + it.id, if (sec == "tv") Logos.nombre(it.nombre) else it.nombre, tipo + " · " + (nombresGrupo[sec]?.get(it.grupoId) ?: "") + nota)
+                Fila(sec + "|" + it.id, if (sec == "tv") Logos.nombre(it.nombre) else Logos.titulo(it.nombre), tipo + " · " + (nombresGrupo[sec]?.get(it.grupoId) ?: "") + nota)
             }
             tiempo.post {
                 if (!isAdded || turno.get() != mio) return@post

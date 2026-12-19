@@ -161,7 +161,7 @@ class EstanteAdapter(
             Ui.logo(h.logo, h.inicial, d.logo, d.nombre, cartel = true)
             if (d.logo.startsWith("http")) h.fondo.load(d.logo) { crossfade(true) } else h.fondo.setImageDrawable(null)
             h.etiqueta.text = if (sec == "series") "SERIE DESTACADA" else "PELÍCULA DESTACADA"
-            h.titulo.text = d.nombre
+            h.titulo.text = Logos.titulo(d.nombre)
             h.datos.text = listOfNotNull(
                 if (d.nota > 0f) "★ " + String.format("%.1f", d.nota) else null,
                 nombresGrupo[d.grupoId],
@@ -170,7 +170,7 @@ class EstanteAdapter(
             h.ver.setOnClickListener { alAbrir(d, false) }
         } else if (h is FilaVH) {
             val e = estantes[position - if (hayDestacado) 1 else 0]
-            h.titulo.text = e.titulo
+            h.titulo.text = if (e.seguir || e.titulo == "Mejor valoradas") e.titulo else Logos.titulo(e.titulo)
             h.seguir = e.seguir
             h.carteles.progreso = e.progreso
             h.carteles.nombresGrupo = nombresGrupo
