@@ -216,7 +216,7 @@ object Comprobador {
                 alAcabar()
                 Dialogos.error(a, "Canales ordenados", "Orden de los diales de Movistar Plus+, una versión de cada canal ($pruebas versiones probadas en los primeros diales). Los primeros:\n\n" +
                     elegidos.take(12).joinToString("\n") { "• " + it.nombre } +
-                    "\n\nLas otras versiones quedan ocultas (puedes mostrarlas en Ajustes → Ocultar grupos y canales). La app repite esta prueba sola una vez al día.")
+                    "\n\nLas otras versiones quedan ocultas (puedes mostrarlas en Ajustes → Canales y grupos visibles). Se repite sola con cada actualización automática de la lista.")
             }
         }.start()
     }
@@ -274,26 +274,83 @@ object Comprobador {
      * Repite la prueba sola, sin avisos, si hace más de un día de la última. Solo con la app en el menú:
      * al abrir un canal se cancela (stopAutomatico), para no gastar la conexión que se está viendo.
      */
+    // ---- Actualización de la lista (descargar de nuevo + ordenar y optimizar canales) ----
+
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE)
+
+    val INTERVALOS = listOf(12 to "Cada 12 horas", 24 to "Cada 24 horas", 168 to "Una vez a la semana")
+
+    fun horas(c: android.content.Context, l: Lista) = prefs(c).getInt("auto_horas_${l.id}", 24)
+    fun ponerHoras(c: android.content.Context, l: Lista, h: Int) = prefs(c).edit().putInt("auto_horas_${l.id}", h).apply()
+    fun textoIntervalo(c: android.content.Context, l: Lista) = INTERVALOS.firstOrNull { it.first == horas(c, l) }?.second ?: "Cada 24 horas"
+
+    /** "hace 3 h", "hace 2 días"... desde la última actualización; null si nunca. */
+    fun ultima(c: android.content.Context, l: Lista): String? {
+        val t = prefs(c).getLong("actualizada_${l.id}", 0L)
+        if (t == 0L) return null
+        val min = (System.currentTimeMillis() - t) / 60000
+        return when {
+            min < 2 -> "ahora mismo"
+            min < 60 -> "hace $min min"
+            min < 48 * 60 -> "hace ${min / 60} h"
+            else -> "hace ${min / 1440} días"
+        }
+    }
+
+    private fun secciones(l: Lista) = if (l.tipo == "xtream") listOf("tv", "pelis", "series") else listOf("tv")
+
+    /** Descarga de nuevo todas las secciones. Devuelve false si no se pudo (sin conexión, error del servidor...). */
+    private fun descargarTodo(c: android.content.Context, l: Lista): Boolean = try {
+        for (sec in secciones(l)) {
+            val cont = Fuente.descargar(l, sec)
+            Datos.guardar(c, l.id, sec, cont.grupos, cont.items)
+        }
+        prefs(c).edit().putLong("actualizada_${l.id}", System.currentTimeMillis()).apply()
+        true
+    } catch (e: Exception) { false }
+
+    /** Ajustes → Actualizar lista: descarga y después ordena y optimiza los canales (con aviso de progreso). */
+    fun actualizarLista(a: Activity, l: Lista, alAcabar: () -> Unit) {
+        val espera = Dialogos.progreso(a, "Actualizando la lista…")
+        val ctx = a.applicationContext
+        Thread {
+            val ok = descargarTodo(ctx, l)
+            a.runOnUiThread {
+                if (a.isDestroyed) return@runOnUiThread
+                espera.dismiss()
+                if (!ok) { Dialogos.error(a, "No se pudo actualizar", "Comprueba la conexión e inténtalo de nuevo."); return@runOnUiThread }
+                if (Orden.candidatas(Datos.items("tv")).isEmpty()) alAcabar() else elegirEstables(a, l, alAcabar)
+            }
+        }.start()
+    }
+
+    /**
+     * Actualización automática según el intervalo elegido (12 h, 24 h o semanal), con la app en el menú.
+     * Descarga la lista en todos los aparatos; la prueba de canales solo en la tele / Fire TV (en el móvil es fácil
+     * que la lista se esté viendo a la vez en la tele) y solo si la cuenta tiene una conexión libre.
+     */
     fun automatico(a: Activity, l: Lista, alAcabar: () -> Unit) {
-        val prefs = a.getSharedPreferences("iptv", android.content.Context.MODE_PRIVATE)
-        if (System.currentTimeMillis() - prefs.getLong("estables_${l.id}", 0) < 24 * 3600 * 1000L) return
-        if (enMarcha != null || !Datos.tiene(l.id, "tv")) return
-        // Solo en la tele / Fire TV: en el móvil es fácil que la lista se esté viendo a la vez en la tele,
-        // y las conexiones de prueba podrían hacer que el servidor corte esa emisión por conexiones múltiples.
-        if (Ui.esTactil(a)) return
+        // Si nunca se ha actualizado con esta versión, se cuenta desde la última optimización de canales.
+        val ultimaVez = prefs(a).getLong("actualizada_${l.id}", prefs(a).getLong("estables_${l.id}", 0L))
+        val desde = System.currentTimeMillis() - ultimaVez
+        if (desde < horas(a, l) * 3600_000L) return
+        if (enMarcha != null) return
         val cancelado = AtomicBoolean(false)
         enMarcha = cancelado
         val ctx = a.applicationContext
+        val tele = !Ui.esTactil(a)
         val principal = Handler(Looper.getMainLooper())
-        val canales = Datos.items("tv")
         Thread {
-            val grupos = Orden.candidatas(canales)
-            // Si la lista ya se está viendo en otro aparato, no se empieza: se probará la próxima vez.
-            val elegidos = if (grupos.isEmpty() || !hayConexionLibre(l)) null else calcular(l, grupos, cancelado, vigilar = true)
+            var elegidos: List<Item>? = null
+            var grupos: List<List<Item>> = emptyList()
+            if (descargarTodo(ctx, l) && tele && !cancelado.get()) {
+                grupos = Orden.candidatas(Datos.items("tv"))
+                if (grupos.isNotEmpty() && hayConexionLibre(l)) elegidos = calcular(l, grupos, cancelado, vigilar = true)
+            }
             principal.post {
                 enMarcha = null
-                if (elegidos == null || cancelado.get()) return@post
-                aplicar(ctx, l, grupos, elegidos)
+                val e = elegidos
+                if (e != null && !cancelado.get()) aplicar(ctx, l, grupos, e)
                 if (!a.isDestroyed) alAcabar()
             }
         }.start()
