@@ -48,6 +48,19 @@ object Logos {
         return s
     }
 
+    // En películas solo se quitan códigos de país en mayúsculas ("ES - ", "|ES|", "ES:"), no "Rocky: ..."
+    private val PREFIJO_VOD = Regex("""^\s*(?:[\[(|]?\s*[A-Z]{2,3}\s*[\])|]\s*|[A-Z]{2,3}\s*[:|]\s*|[A-Z]{2,3}\s+-\s+)+""")
+    private val ANIO = Regex("""\s*[(\[]((?:19|20)\d{2})[)\]]\s*$""")
+
+    /** "ES - Un plan perfecto (2026)" -> ("Un plan perfecto", "2026"). */
+    fun tituloVod(n: String): Pair<String, String?> {
+        var s = PREFIJO_VOD.replace(SUPERINDICES.replace(n, " "), "").trim()
+        val m = ANIO.find(s)
+        val anio = m?.groupValues?.get(1)
+        if (m != null) s = s.substring(0, m.range.first).trim()
+        return (s.ifEmpty { n.trim() }) to anio
+    }
+
     private val cacheLogo = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Logo de la colección tv-logos si el canal está; si no, el de la lista. */

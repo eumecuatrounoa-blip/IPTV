@@ -178,6 +178,7 @@ object Fuente {
 
         val lista = arreglo(leer(api(l, accionItems), agente(l)))
         val items = ArrayList<Item>(lista.length())
+        val fondos = HashMap<String, String>()
         var sinGrupo = false
         for (i in 0 until lista.length()) {
             val o = lista.getJSONObject(i)
@@ -190,9 +191,11 @@ object Fuente {
             val nota = if (sec == "tv") 0f else
                 o.optString("rating").replace(",", ".").toFloatOrNull()?.takeIf { it > 0f }
                     ?: o.optString("rating_5based").replace(",", ".").toFloatOrNull()?.times(2) ?: 0f
+            if (sec == "series") Fondos.primera(o.opt("backdrop_path")).takeIf { it.isNotEmpty() }?.let { fondos[id] = it }
             items.add(Item(id, o.optString("name", "Sin título"), g, epg = epg, ext = ext, logo = if (logo == "null") "" else logo, nota = nota.coerceIn(0f, 10f)))
         }
         if (sinGrupo) grupos.add(Grupo("", "Sin grupo"))
+        Fondos.ponerVarios(l.id, sec, fondos)
         return Contenido(grupos, items)
     }
 

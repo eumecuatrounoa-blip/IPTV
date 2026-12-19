@@ -2,4 +2,6 @@
 <resources>
     <dimen name="margen">28dp</dimen>
     <dimen name="guia_col">150dp</dimen>
+    <dimen name="tarjeta_ancho">232dp</dimen>
+    <dimen name="tarjeta_alto">130dp</dimen>
 </resources>

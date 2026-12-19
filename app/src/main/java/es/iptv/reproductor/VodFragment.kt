@@ -139,7 +139,7 @@ class EstanteAdapter(
         val titulo: TextView = v.findViewById(R.id.titulo)
         val fila: RecyclerView = v.findViewById(R.id.fila)
         var seguir = false
-        val carteles = PosterAdapter { item -> alAbrir(item, seguir) }
+        val carteles = TarjetaAdapter((act as InicioActivity).lista, sec) { item -> alAbrir(item, seguir) }
 
         init {
             fila.layoutManager = LinearLayoutManager(act, LinearLayoutManager.HORIZONTAL, false).apply { initialPrefetchItemCount = 8 }
@@ -173,6 +173,7 @@ class EstanteAdapter(
             h.titulo.text = e.titulo
             h.seguir = e.seguir
             h.carteles.progreso = e.progreso
+            h.carteles.nombresGrupo = nombresGrupo
             h.carteles.mostrar(e.items)
             h.fila.scrollToPosition(0)
         }
