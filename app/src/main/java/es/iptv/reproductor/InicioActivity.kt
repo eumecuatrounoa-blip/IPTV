@@ -121,7 +121,6 @@ class InicioActivity : AppCompatActivity() {
     }
 
     private fun elegir(clave: String) {
-        if (clave == "ajustes") { ajustes(); return }
         if (clave == actual) return
         actual = clave
         marcar()
@@ -130,6 +129,7 @@ class InicioActivity : AppCompatActivity() {
             "pelis" -> VodFragment.nuevo("pelis")
             "series" -> VodFragment.nuevo("series")
             "buscar" -> BuscarFragment()
+            "ajustes" -> AjustesFragment()
             else -> DirectoFragment()
         }
         supportFragmentManager.beginTransaction()
@@ -156,18 +156,36 @@ class InicioActivity : AppCompatActivity() {
 
     private fun marcar() = entradas.forEach { (k, v) -> v.isSelected = k == actual }
 
-    private fun ajustes() {
-        val opciones = listOf<Pair<String, () -> Unit>>(
-            "Ocultar lo que no está en castellano" to { conTodo { Idioma.ocultarNoCastellano(this, lista) { repintar() } } },
-            "Ocultar grupos y canales" to { organizar() },
-            "Buscar versión más estable de canales" to { avisoConexiones { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } } },
-            "Actualizar la lista" to { Datos.borrarCache(this, lista.id); repintar() },
-            "Copia de seguridad: guardar" to { guardarCopia() },
-            "Copia de seguridad: recuperar" to { recuperarCopia() },
-            "Gestionar listas" to { startActivity(Intent(this, MainActivity::class.java).putExtra("gestionar", true)) },
-            "Buscar actualizaciones de la app" to { Actualizador.comprobar(this, avisarSiNoHay = true) },
+    fun nombreLista(): String = lista.nombre
+
+    /** Opciones de Ajustes, por secciones (las muestra AjustesFragment). */
+    fun opcionesAjustes(): List<Pair<String, List<OpcionAjuste>>> {
+        val contenido = mutableListOf(
+            OpcionAjuste("Solo contenido en español", "Oculta los grupos y canales en otros idiomas", R.drawable.ic_a_idioma) {
+                conTodo { Idioma.ocultarNoCastellano(this, lista) { repintar() } }
+            },
+            OpcionAjuste("Canales y grupos visibles", "Elige qué aparece en cada sección", R.drawable.ic_a_visibles) { organizar() },
+            OpcionAjuste("Optimizar canales", "Deja la versión más estable de cada canal", R.drawable.ic_a_optimizar) {
+                avisoConexiones { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } }
+            },
+            OpcionAjuste("Recargar lista", "Descarga de nuevo canales, películas y series", R.drawable.ic_a_recargar) {
+                Datos.borrarCache(this, lista.id)
+                android.widget.Toast.makeText(this, "La lista se recargará al abrir cada sección", android.widget.Toast.LENGTH_SHORT).show()
+            },
         )
-        Dialogos.menu(this, "Ajustes · " + lista.nombre + " · v1." + BuildConfig.VERSION_CODE, opciones.map { it.first }) { i -> opciones[i].second() }
+        val listas = listOf(
+            OpcionAjuste("Mis listas", "Añade, edita o cambia de lista", R.drawable.ic_m_listas) {
+                startActivity(Intent(this, MainActivity::class.java).putExtra("gestionar", true))
+            },
+            OpcionAjuste("Exportar copia de seguridad", "Guarda tus listas y preferencias en un archivo", R.drawable.ic_a_exportar) { guardarCopia() },
+            OpcionAjuste("Importar copia de seguridad", "Restaura una copia guardada", R.drawable.ic_a_importar) { recuperarCopia() },
+        )
+        val app = listOf(
+            OpcionAjuste("Buscar actualizaciones", "Versión instalada: 1." + BuildConfig.VERSION_CODE, R.drawable.ic_a_actualizar) {
+                Actualizador.comprobar(this, avisarSiNoHay = true)
+            },
+        )
+        return listOf("Contenido" to contenido, "Listas y copias" to listas, "Aplicación" to app)
     }
 
     /** La búsqueda abre conexiones de prueba: si la lista se está viendo en otro aparato, el servidor podría cortarla. */

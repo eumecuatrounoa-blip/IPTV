@@ -1,0 +1,67 @@
+package es.iptv.reproductor
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.fragment.app.Fragment
+
+/** Una opción de Ajustes: título, explicación corta, icono y lo que hace. */
+class OpcionAjuste(val titulo: String, val detalle: String, val icono: Int, val accion: () -> Unit)
+
+/** Ajustes integrados en la pantalla principal (no en una ventana), agrupados en tarjetas de cristal. */
+class AjustesFragment : Fragment() {
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        val act = requireActivity() as InicioActivity
+        val c = requireContext()
+        val margen = resources.getDimensionPixelSize(R.dimen.margen)
+        val caja = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margen, c.dp(20), margen, c.dp(28))
+        }
+        caja.addView(TextView(c).apply {
+            text = "Ajustes"
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.Titulo)
+        })
+        caja.addView(TextView(c).apply {
+            text = act.nombreLista() + " · Versión 1." + BuildConfig.VERSION_CODE
+            setTextColor(0xFF98989F.toInt())
+            textSize = 14f
+            setPadding(0, c.dp(4), 0, 0)
+        })
+        var primera: View? = null
+        act.opcionesAjustes().forEach { (seccion, opciones) ->
+            caja.addView(TextView(c).apply {
+                text = seccion
+                setTextColor(0xFF98989F.toInt())
+                textSize = 14f
+                setPadding(c.dp(14), c.dp(22), 0, c.dp(8))
+            })
+            val tarjeta = LinearLayout(c).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.cristal_tarjeta)
+                setPadding(c.dp(6), c.dp(6), c.dp(6), c.dp(6))
+            }
+            opciones.forEach { o ->
+                val fila = inflater.inflate(R.layout.item_ajuste, tarjeta, false)
+                fila.findViewById<ImageView>(R.id.icono).setImageResource(o.icono)
+                fila.findViewById<TextView>(R.id.titulo).text = o.titulo
+                fila.findViewById<TextView>(R.id.detalle).text = o.detalle
+                fila.setOnClickListener { o.accion() }
+                tarjeta.addView(fila)
+                if (primera == null) primera = fila
+            }
+            caja.addView(tarjeta)
+        }
+        return ScrollView(c).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(caja)
+        }
+    }
+}
