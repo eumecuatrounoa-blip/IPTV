@@ -34,7 +34,7 @@ object Logos {
 
     private val PREFIJO = Regex("""^\s*(?:[\[(|]?\s*[A-Za-z]{2,6}\s*[\])|]\s*|[A-Za-z]{2,6}\s*[:|]\s*|[A-Z]{2,3}\s+-\s+)+""")
     private val ETIQUETA = Regex("""(?i)(?:[\s\-|]+|^)(?:FHD|UHD|HD|SD|4K|8K|HEVC|H\.?26[45]|1080[pi]?|720p?|50\s?FPS|60\s?FPS|BACKUP|BK|VIP|LQ|HQ|\(?(?:BACKUP|ALT)\)?)(?=$|[\s\-|)\]])""")
-    private val SUPERINDICES = Regex("[ᴬ-ᵛᶠᴴᴰᵁᴷˢ⁰-⁹]+")
+    private val SUPERINDICES = Regex("[\u00B2\u00B3\u00B9\u02B0-\u02FF\u1D00-\u1DBF\u2070-\u209F\u1D2C-\u1D6A]+")
 
     private fun limpiarVisible(n: String): String {
         var s = SUPERINDICES.replace(n, " ")
@@ -48,8 +48,11 @@ object Logos {
         return s
     }
 
-    // En películas solo se quitan códigos de país en mayúsculas ("ES - ", "|ES|", "ES:"), no "Rocky: ..."
-    private val PREFIJO_VOD = Regex("""^\s*(?:[\[(|]?\s*[A-Z]{2,3}\s*[\])|]\s*|[A-Z]{2,3}\s*[:|]\s*|[A-Z]{2,3}\s+-\s+)+""")
+    // Prefijos de películas y series: solo códigos conocidos de país, plataforma o calidad, solos o combinados
+    // ("ES - ", "|ES|", "ES:", "4K-NF - ", "NF-DO - "...). Así "CSI: Miami" o "9-1-1: Lone Star" quedan como están.
+    private const val CODIGO = "(?:ES|ESP|SP|EN|ENG|UK|US|USA|LAT|LATAM|MX|AR|CO|CL|FR|IT|DE|PT|BR|NL|PL|TR|RU|JP|KR|IN|4K|8K|UHD|FHD|HD|SD|HDR|3D|NF|NFX|NETFLIX|AMZ|AMZN|PRIME|HBO|MAX|HBOMAX|DSNY|DSN|DSNP|DISNEY|DIS|APL|APPLE|ATV|ATVP|SKY|MOV|MOVISTAR|M\\+|PAR|PARAMOUNT|STAR|FLM|FILMIN|RTVE|ATR|ATRES|MITELE|DO|DOC|DOCU|VO|VOS|VOSE|MULTI|TOP|NEW|KIDS|INF)"
+    private const val FICHA = "$CODIGO(?:[-_/ ]$CODIGO)*"
+    private val PREFIJO_VOD = Regex("""^\s*(?:[\[(|]\s*$FICHA\s*[\])|]\s*[-:|]?\s*|$FICHA\s*[:|]\s*|$FICHA\s*-\s+)+""")
     private val ANIO = Regex("""\s*[(\[]((?:19|20)\d{2})[)\]]\s*$""")
 
     // Etiquetas de calidad o idioma: entre corchetes/paréntesis (cualquier forma), o sueltas al final solo en MAYÚSCULAS
