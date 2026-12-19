@@ -1,0 +1,7 @@
+IPTV.xcodeproj/
+IPTV.xcworkspace/
+Pods/
+Podfile.lock
+build/
+Payload/
+*.ipa

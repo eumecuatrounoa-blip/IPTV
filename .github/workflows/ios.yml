@@ -1,0 +1,49 @@
+name: Compilar iPad (IPA)
+
+on:
+  push:
+    branches: [main, ipad]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Herramientas (XcodeGen y CocoaPods)
+        run: |
+          brew install xcodegen
+          command -v pod || sudo gem install cocoapods
+          xcodebuild -version
+
+      - name: Generar el proyecto e instalar VLC
+        working-directory: ios
+        run: |
+          xcodegen generate
+          pod install --repo-update
+
+      - name: Compilar (sin firmar)
+        working-directory: ios
+        run: |
+          xcodebuild -workspace IPTV.xcworkspace -scheme IPTV -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build
+
+      - name: Empaquetar el .ipa
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/IPTV.app Payload/
+          zip -qry ReproductorIPTV-iPad.ipa Payload
+          ls -lh ReproductorIPTV-iPad.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReproductorIPTV-iPad
+          path: ios/ReproductorIPTV-iPad.ipa
