@@ -359,8 +359,8 @@ class PlayerActivity : AppCompatActivity() {
         val item = Datos.reproduccion.getOrNull(i) ?: return
         Almacen.guardarUltimo(this, lista.id, sec, item.id)
         if (sec != "tv") { mostrarRotulo(item.nombre); return }
-        bCanal.text = "${i + 1}  ${item.nombre}"
-        Ui.logo(bLogo, bInicial, item.logo, item.nombre, fondoLogo = android.graphics.Color.TRANSPARENT)
+        bCanal.text = "${i + 1}  ${Logos.nombre(item.nombre)}"
+        Ui.logo(bLogo, bInicial, Logos.de(item), item.nombre, fondoLogo = android.graphics.Color.TRANSPARENT)
         val ps = Guia.rapida(lista, item)
         if (ps != null) pintarGuia(ps)
         else {

@@ -224,8 +224,8 @@ class CanalAdapter(
     override fun onBindViewHolder(h: VH, position: Int) {
         val it = items[position]
         h.num.text = (position + 1).toString()
-        h.nombre.text = it.nombre
-        Ui.logo(h.logo, h.inicial, it.logo, it.nombre)
+        h.nombre.text = Logos.nombre(it.nombre)
+        Ui.logo(h.logo, h.inicial, Logos.de(it), it.nombre)
         h.zona.isSelected = position == marcado
         val ps = Guia.rapida(lista, it)
         if (ps == null) {

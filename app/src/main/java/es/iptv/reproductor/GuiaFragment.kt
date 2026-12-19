@@ -149,8 +149,8 @@ class FilasGuiaAdapter(
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val it = items[position]
-        h.nombre.text = it.nombre
-        Ui.logo(h.logo, h.inicial, it.logo, it.nombre)
+        h.nombre.text = Logos.nombre(it.nombre)
+        Ui.logo(h.logo, h.inicial, Logos.de(it), it.nombre)
         h.franja.tag = it.id
         val ps = Guia.rapida(lista, it)
         if (ps == null) {
