@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -106,7 +107,13 @@ class InicioActivity : AppCompatActivity() {
 
         // "Atrás" desde el menú principal sale de la app; la gestión de listas está en Ajustes.
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { finishAffinity() }
+            override fun handleOnBackPressed() {
+                // Desde Ajustes (o cualquier otra sección) "Atrás" vuelve a Directo; solo desde Directo se sale.
+                if (actual != "directo") {
+                    elegir("directo")
+                    entradas.firstOrNull { it.first == "directo" }?.second?.requestFocus()
+                } else finishAffinity()
+            }
         })
 
         if (savedInstanceState == null) {
@@ -165,6 +172,13 @@ class InicioActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         Comprobador.pararAutomatico()   // al abrir un canal o salir, no se sigue probando
+    }
+
+    private fun dentroDelMenu(v: View): Boolean {
+        var p: android.view.ViewParent? = v.parent
+        if (v === menu) return true
+        while (p != null) { if (p === menu) return true; p = p.parent }
+        return false
     }
 
     private fun marcar() = entradas.forEach { (k, v) -> v.isSelected = k == actual }
@@ -231,6 +245,19 @@ class InicioActivity : AppCompatActivity() {
 
     /** En Directo, las cifras del mando llevan al canal con ese número. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Al entrar en el menú lateral con la izquierda desde el contenido, el foco va a la sección actual
+        // (en Directo, a "Directo") y no a la opción que quede más cerca, que solía ser "Ajustes".
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && menu.tag == "lateral") {
+            val foco = currentFocus
+            if (foco != null && !dentroDelMenu(foco)) {
+                val raiz = window.decorView as ViewGroup
+                val siguiente = android.view.FocusFinder.getInstance().findNextFocus(raiz, foco, View.FOCUS_LEFT)
+                if (siguiente != null && dentroDelMenu(siguiente)) {
+                    (entradas.firstOrNull { it.first == actual } ?: entradas.first()).second.requestFocus()
+                    return true
+                }
+            }
+        }
         if (actual == "directo" && event.action == KeyEvent.ACTION_DOWN) {
             val cifra = when (event.keyCode) {
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> event.keyCode - KeyEvent.KEYCODE_0

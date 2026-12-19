@@ -58,6 +58,8 @@ class AjustesFragment : Fragment() {
             }
             caja.addView(tarjeta)
         }
+        // En la primera opción, "arriba" no hace nada (antes saltaba a otra sección del menú).
+        primera?.let { f -> if (f.id == View.NO_ID) f.id = View.generateViewId(); f.nextFocusUpId = f.id }
         return ScrollView(c).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
