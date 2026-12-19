@@ -31,6 +31,26 @@
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop" />
 
+            <!-- Sin imagen panorámica (como Apple TV): fondo desenfocado y oscurecido del cartel, y el cartel entero a un lado -->
+            <View
+                android:id="@+id/oscurecer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/oscurecer_tarjeta"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/cartel_lado"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="end"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="8dp"
+                android:adjustViewBounds="true"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
