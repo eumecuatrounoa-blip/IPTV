@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Cristal gris claro: como el oscuro, algo más luminoso arriba, con reflejo y filo claro -->
-    <item><shape><gradient android:angle="270" android:startColor="#BFF4F4F7" android:endColor="#D9C9C9CF" /><corners android:radius="20dp" /></shape></item>
+    <item><shape><gradient android:angle="270" android:startColor="#C7F4F7FC" android:endColor="#DBC4CFE0" /><corners android:radius="20dp" /></shape></item>
     <item><shape><gradient android:angle="270" android:startColor="#59FFFFFF" android:centerColor="#0FFFFFFF" android:endColor="#00FFFFFF" /><corners android:radius="20dp" /></shape></item>
     <item><shape><solid android:color="#00000000" /><stroke android:width="1dp" android:color="#80FFFFFF" /><corners android:radius="20dp" /></shape></item>
 </layer-list>
