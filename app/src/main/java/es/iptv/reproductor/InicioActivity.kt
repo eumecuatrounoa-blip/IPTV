@@ -71,19 +71,21 @@ class InicioActivity : AppCompatActivity() {
         opciones.add(Triple("buscar", "Buscar", R.drawable.ic_m_buscar))
         opciones.add(Triple("ajustes", "Ajustes", R.drawable.ic_m_organizar))
 
-        // En TV y tablet: pestañas de texto arriba. En el móvil: barra inferior con iconos.
-        val arriba = menu.tag == "arriba"
+        // En TV y tablet: menú lateral flotante de cristal. En el móvil: cápsula flotante abajo con iconos.
+        val lateral = menu.tag == "lateral"
+        if (lateral) findViewById<TextView>(R.id.menu_lista)?.text = lista.nombre
         opciones.forEach { (clave, texto, icono) ->
             val v: View
-            if (arriba) {
-                v = layoutInflater.inflate(R.layout.item_pestana, menu, false)
-                (v as TextView).text = texto
+            if (lateral) {
+                // Ajustes, abajo del todo, como en Apple TV
+                if (clave == "ajustes") menu.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+                v = layoutInflater.inflate(R.layout.item_lateral, menu, false)
             } else {
                 v = layoutInflater.inflate(R.layout.item_menu, menu, false)
-                v.findViewById<ImageView>(R.id.icono).setImageResource(icono)
-                v.findViewById<TextView>(R.id.etiqueta).text = texto
-                v.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                v.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { topMargin = dp(6); bottomMargin = dp(6) }
             }
+            v.findViewById<ImageView>(R.id.icono).setImageResource(icono)
+            v.findViewById<TextView>(R.id.etiqueta).text = texto
             v.setOnClickListener { elegir(clave) }
             menu.addView(v)
             entradas.add(clave to v)

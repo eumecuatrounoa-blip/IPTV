@@ -29,7 +29,7 @@
     </style>
     <style name="Dialogo" parent="Theme.AppCompat.Dialog.Alert">
         <item name="colorAccent">@color/acento</item>
-        <item name="android:background">@color/superficie</item>
+        <item name="android:windowBackground">@drawable/cristal_dialogo</item>
         <item name="android:textColorPrimary">@color/texto</item>
         <item name="android:fontFamily">@font/inter</item>
         <item name="fontFamily">@font/inter</item>
