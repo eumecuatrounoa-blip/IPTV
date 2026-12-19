@@ -64,6 +64,9 @@
     </style>
     <style name="Titulo">
         <item name="android:textColor">@color/texto</item>
+        <item name="android:fontFamily">@font/inter_display</item>
+        <item name="fontFamily">@font/inter_display</item>
+        <item name="android:letterSpacing">-0.01</item>
         <item name="android:textSize">24sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:maxLines">1</item>
