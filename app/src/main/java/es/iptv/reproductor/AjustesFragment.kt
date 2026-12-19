@@ -20,9 +20,16 @@ class AjustesFragment : Fragment() {
         val act = requireActivity() as InicioActivity
         val c = requireContext()
         val margen = resources.getDimensionPixelSize(R.dimen.margen)
+        // Todo en un panel de cristal, igual que el menú lateral
         val caja = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(margen, c.dp(20), margen, c.dp(28))
+            setBackgroundResource(R.drawable.cristal_lateral)
+            setPadding(c.dp(18), c.dp(18), c.dp(18), c.dp(14))
+        }
+        val exterior = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margen, c.dp(20), margen, c.dp(20))
+            addView(caja)
         }
         caja.addView(TextView(c).apply {
             text = "Ajustes"
@@ -43,11 +50,7 @@ class AjustesFragment : Fragment() {
                 textSize = 14f
                 setPadding(c.dp(14), c.dp(22), 0, c.dp(8))
             })
-            val tarjeta = LinearLayout(c).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundResource(R.drawable.cristal_tarjeta)
-                setPadding(c.dp(6), c.dp(6), c.dp(6), c.dp(6))
-            }
+            val tarjeta = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
             opciones.forEach { o ->
                 val fila = inflater.inflate(R.layout.item_ajuste, tarjeta, false)
                 fila.findViewById<ImageView>(R.id.icono).setImageResource(o.icono)
@@ -64,7 +67,7 @@ class AjustesFragment : Fragment() {
         return ScrollView(c).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
-            addView(caja)
+            addView(exterior)
         }
     }
 }

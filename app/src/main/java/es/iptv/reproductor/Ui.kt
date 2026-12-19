@@ -33,6 +33,7 @@ object Ui {
         inicial.visibility = View.GONE
         img.load(url) {
             crossfade(true)
+            if (cartel) transformations(coil.transform.RoundedCornersTransformation(img.context.dp(12).toFloat()))
             if (!cartel) allowHardware(false)   // para poder leer el color del borde del logo
             listener(
                 onError = { _, _ -> inicial.visibility = View.VISIBLE },

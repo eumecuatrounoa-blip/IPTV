@@ -36,6 +36,9 @@ class TarjetaAdapter(
         var id = ""
     }
 
+    /** La imagen se descarga ya con las esquinas redondeadas: así siguen redondas durante el zoom. */
+    private fun redondeo(h: VH) = coil.transform.RoundedCornersTransformation(h.fondo.context.dp(12).toFloat())
+
     override fun getItemCount() = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -58,9 +61,9 @@ class TarjetaAdapter(
         h.progreso.visibility = if (visto != null) View.VISIBLE else View.GONE
         h.progreso.progress = ((visto ?: 0f) * 1000).toInt()
         // Fondo panorámico si se conoce; mientras llega (o si no tiene), el cartel recortado.
-        val fondo = Fondos.de(lista, sec, it.id) { url -> if (h.id == it.id && url.isNotEmpty()) h.fondo.load(url) { crossfade(true) } }
+        val fondo = Fondos.de(lista, sec, it.id) { url -> if (h.id == it.id && url.isNotEmpty()) h.fondo.load(url) { crossfade(true); transformations(redondeo(h)) } }
         val url = fondo?.takeIf { f -> f.isNotEmpty() } ?: it.logo
-        if (url.startsWith("http")) h.fondo.load(url) { crossfade(true) } else h.fondo.setImageDrawable(null)
+        if (url.startsWith("http")) h.fondo.load(url) { crossfade(true); transformations(redondeo(h)) } else h.fondo.setImageDrawable(null)
         h.zona.setOnClickListener {
             val p = h.bindingAdapterPosition
             if (p != RecyclerView.NO_POSITION) alPulsar(items[p])
