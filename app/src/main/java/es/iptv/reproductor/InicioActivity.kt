@@ -93,6 +93,17 @@ class InicioActivity : AppCompatActivity() {
             entradas.add(clave to v)
         }
 
+        // Menú lateral: arriba/abajo siempre van a la opción anterior/siguiente del menú. Si no, al bajar desde
+        // "Buscar" el foco saltaba a los resultados (lo más cercano hacia abajo) en vez de a "Ajustes", que está al fondo.
+        if (lateral) {
+            val vs = entradas.map { it.second }
+            vs.forEach { if (it.id == View.NO_ID) it.id = View.generateViewId() }
+            vs.forEachIndexed { i, v ->
+                v.nextFocusUpId = vs[maxOf(i - 1, 0)].id
+                v.nextFocusDownId = vs[minOf(i + 1, vs.size - 1)].id
+            }
+        }
+
         // "Atrás" desde el menú principal sale de la app; la gestión de listas está en Ajustes.
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { finishAffinity() }

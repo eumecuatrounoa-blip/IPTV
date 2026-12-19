@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema claro (estilo iOS). El oscuro está en values-night/colors.xml -->
-    <color name="fondo">#F2F2F7</color>
-    <color name="fondo_arriba">#FFFFFF</color>
-    <color name="superficie">#FFFFFF</color>
-    <color name="superficie2">#E5E5EA</color>
-    <color name="foco">#D1D1D6</color>
+    <!-- Tema claro en gris (estilo iOS). El oscuro está en values-night/colors.xml -->
+    <color name="fondo">#D9D9DE</color>
+    <color name="fondo_arriba">#E8E8EC</color>
+    <color name="superficie">#EBEBEF</color>
+    <color name="superficie2">#D1D1D6</color>
+    <color name="foco">#C4C4CA</color>
     <color name="texto">#000000</color>
-    <color name="suave">#6C6C70</color>
+    <color name="suave">#5E5E63</color>
     <color name="acento">#007AFF</color>
     <color name="directo">#FF3B30</color>
-    <color name="pista">#C7C7CC</color>
+    <color name="pista">#B8B8BE</color>
     <color name="icono_fondo">#1C1C1E</color>
 </resources>
