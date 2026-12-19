@@ -283,9 +283,17 @@ class PlayerActivity : AppCompatActivity() {
         p.setMediaItems(items, indice, if (posicion > 0) posicion else C.TIME_UNSET)
         ultimoIndice = indice
         if (reanudado) reloj.postDelayed({ mostrarRotulo("Continuando donde lo dejaste (" + comoHora(posicion) + ")", 4000) }, 600)
-        p.repeatMode = if (sec == "tv") Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+        // En directo, "repetir uno": si el servidor corta la emisión, el reproductor no pasa solo al canal
+        // siguiente (antes se veía La 2 un instante); se trata como un corte y se reconecta al mismo canal.
+        // El cambio de canal del usuario (y la vuelta del último al primero) se hace a mano en zapear().
+        p.repeatMode = if (sec == "tv") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         p.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (sec == "tv" && reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                    p.stop()
+                    reloj.post { reconectar() }
+                    return
+                }
                 if (sec == "tv") {
                     // Un directo que el servidor corta "limpiamente" acaba como si fuera un vídeo y el reproductor
                     // saltaría al canal siguiente (La 1 -> La 2). Se vuelve al mismo canal y se trata como un corte.
@@ -627,7 +635,9 @@ class PlayerActivity : AppCompatActivity() {
     private fun zapear(paso: Int) {
         val p = player ?: return
         p.stop()
-        if (paso > 0) p.seekToNextMediaItem() else p.seekToPreviousMediaItem()
+        val n = p.mediaItemCount
+        if (n == 0) return
+        p.seekToDefaultPosition(((p.currentMediaItemIndex + paso) % n + n) % n)
         if (p.playbackState == Player.STATE_IDLE) p.prepare()
         p.playWhenReady = true
     }
