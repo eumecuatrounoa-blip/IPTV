@@ -222,11 +222,22 @@ object Comprobador {
     }
 
     /** Elige la mejor versión de cada canal. null si se canceló a medias. Bloquea: fuera del hilo principal. */
-    private fun calcular(l: Lista, grupos: List<List<Item>>, cancelado: AtomicBoolean): List<Item>? {
+    /** Hay alguna conexión libre en la cuenta (o no se puede saber: lista M3U o servidor que no lo dice). */
+    private fun hayConexionLibre(l: Lista): Boolean {
+        val c = Fuente.conexiones(l) ?: return true
+        return c.first < c.second
+    }
+
+    /**
+     * Prueba las versiones de cada canal. Con [vigilar] (la prueba automática), antes de cada canal se mira que
+     * la cuenta tenga una conexión libre: si alguien está viendo la lista en otro aparato, se deja para otro momento.
+     */
+    private fun calcular(l: Lista, grupos: List<List<Item>>, cancelado: AtomicBoolean, vigilar: Boolean = false): List<Item>? {
         val aProbar = Orden.cuantosProbar(grupos, Datos.items("tv"))
         val elegidos = ArrayList<Item>()
         grupos.forEachIndexed { gi, cands ->
             if (cands.size == 1 || gi >= aProbar) { elegidos.add(cands[0]); return@forEachIndexed }
+            if (vigilar && !hayConexionLibre(l)) return null
             // De las versiones que emiten, la de mejor calidad estable (HD antes que SD, FHD o 4K);
             // a igualdad, la que responde más rápido.
             val buenas = ArrayList<Pair<Item, Long>>()
@@ -277,7 +288,8 @@ object Comprobador {
         val canales = Datos.items("tv")
         Thread {
             val grupos = Orden.candidatas(canales)
-            val elegidos = if (grupos.isEmpty()) null else calcular(l, grupos, cancelado)
+            // Si la lista ya se está viendo en otro aparato, no se empieza: se probará la próxima vez.
+            val elegidos = if (grupos.isEmpty() || !hayConexionLibre(l)) null else calcular(l, grupos, cancelado, vigilar = true)
             principal.post {
                 enMarcha = null
                 if (elegidos == null || cancelado.get()) return@post
