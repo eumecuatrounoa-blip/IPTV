@@ -96,8 +96,8 @@ object Ui {
     private val muelle = android.view.animation.OvershootInterpolator(0.8f)
 
     /**
-     * Carteles como en Apple TV: esquinas redondeadas, y con el foco crecen con un pequeño rebote y se elevan
-     * con una sombra suave. Solo el cartel con el foco lleva sombra, así no pesa en la Fire TV.
+     * Carteles como en Apple TV: esquinas redondeadas, y con el foco crecen con un pequeño rebote y se marcan
+     * con un borde redondeado (sin sombra: con el tema claro se veía como un recuadro gris).
      */
     fun animarCartel(zona: View, cartel: View, escala: Float = 1.1f) {
         cartel.clipToOutline = true
@@ -106,7 +106,6 @@ object Ui {
         if (android.os.Build.VERSION.SDK_INT >= 26) zona.defaultFocusHighlightEnabled = false
         zona.setOnFocusChangeListener { x, foco ->
             x.translationZ = if (foco) 6f else 0f
-            cartel.animate().translationZ(if (foco) x.context.dp(14).toFloat() else 0f).setDuration(220).start()
             x.animate().scaleX(if (foco) escala else 1f).scaleY(if (foco) escala else 1f)
                 .setInterpolator(if (foco) muelle else suave).setDuration(if (foco) 260 else 180).start()
         }
