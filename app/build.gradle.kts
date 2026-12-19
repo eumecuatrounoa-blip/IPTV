@@ -41,7 +41,10 @@ android {
             if (firma.exists()) signingConfig = signingConfigs.getByName("fija")
         }
         release {
-            isMinifyEnabled = false
+            // Versión optimizada: código reducido y sin depuración (más rápida, sobre todo en Fire TV, y más pequeña).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (firma.exists()) signingConfigs.getByName("fija") else signingConfigs.getByName("debug")
         }
     }

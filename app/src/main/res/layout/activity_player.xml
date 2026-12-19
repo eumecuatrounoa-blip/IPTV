@@ -48,10 +48,10 @@
         android:id="@+id/barra"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_margin="32dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_margin="24dp"
         android:background="@drawable/panel_flotante"
-        android:elevation="12dp"
+        android:elevation="0dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="24dp"
@@ -63,7 +63,7 @@
         <FrameLayout
         android:layout_width="120dp"
         android:layout_height="72dp"
-        android:background="@drawable/logo_bg">
+        android:background="@drawable/logo_cristal">
 
         <ImageView
             android:id="@+id/b_logo"
@@ -73,12 +73,15 @@
             android:scaleType="fitCenter" />
 
         <TextView
+            android:shadowColor="#66000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:id="@+id/b_inicial"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
             android:maxLines="1"
-            android:textColor="@color/suave"
+            android:textColor="#D9FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold" />
     </FrameLayout>
@@ -97,16 +100,22 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:shadowColor="#66000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="3"
                     android:id="@+id/b_canal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/texto"
+                    android:textColor="#FFFFFF"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
+                    android:shadowColor="#66000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="3"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
@@ -122,13 +131,16 @@
             </LinearLayout>
 
             <TextView
+                android:shadowColor="#66000000"
+                android:shadowDy="1"
+                android:shadowRadius="3"
                 android:id="@+id/b_programa"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/texto"
+                android:textColor="#FFFFFF"
                 android:textSize="18sp" />
 
             <LinearLayout
@@ -140,10 +152,13 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:shadowColor="#66000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="3"
                     android:id="@+id/b_inicio"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/suave"
+                    android:textColor="#D9FFFFFF"
                     android:textSize="13sp" />
 
                 <ProgressBar
@@ -155,24 +170,30 @@
                     android:layout_marginEnd="10dp"
                     android:layout_weight="1"
                     android:max="1000"
-                    android:progressDrawable="@drawable/progreso" />
+                    android:progressDrawable="@drawable/progreso_cristal" />
 
                 <TextView
+                    android:shadowColor="#66000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="3"
                     android:id="@+id/b_fin"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/suave"
+                    android:textColor="#D9FFFFFF"
                     android:textSize="13sp" />
             </LinearLayout>
 
             <TextView
+                android:shadowColor="#66000000"
+                android:shadowDy="1"
+                android:shadowRadius="3"
                 android:id="@+id/b_siguiente"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/suave"
+                android:textColor="#D9FFFFFF"
                 android:textSize="14sp" />
         </LinearLayout>
 

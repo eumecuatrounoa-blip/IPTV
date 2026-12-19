@@ -46,6 +46,13 @@ object Ui {
         }
     }
 
+    private var inter: android.graphics.Typeface? = null
+    /** La tipografía de la app (Inter), también para Android 7 o anterior. */
+    fun fuente(c: Context): android.graphics.Typeface? {
+        if (inter == null) inter = try { androidx.core.content.res.ResourcesCompat.getFont(c, R.font.inter) } catch (e: Exception) { null }
+        return inter
+    }
+
     fun esTactil(c: Context) = c.packageManager.hasSystemFeature("android.hardware.touchscreen")
 }
 
@@ -84,7 +91,7 @@ class ChipAdapter(private val alElegir: (Grupo) -> Unit) : RecyclerView.Adapter<
         val g = grupos[position]
         h.t.text = g.nombre
         h.t.isSelected = g.id == elegido
-        h.t.setTypeface(null, if (g.id == elegido) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        h.t.setTypeface(Ui.fuente(h.t.context), if (g.id == elegido) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         h.t.setOnClickListener {
             val p = h.bindingAdapterPosition
             if (p == RecyclerView.NO_POSITION) return@setOnClickListener

@@ -37,7 +37,7 @@ jobs:
       - name: Compilar
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon
 
       - name: Preparar la APK
         run: cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" ReproductorIPTV.apk

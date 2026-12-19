@@ -11,6 +11,9 @@
         <item name="android:textColorSecondary">@color/suave</item>
         <item name="buttonStyle">@style/Boton</item>
         <item name="alertDialogTheme">@style/Dialogo</item>
+        <!-- Tipografía de toda la app: Inter, la libre más parecida a la San Francisco de Apple -->
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
     </style>
     <style name="Boton" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/boton_bg</item>
@@ -21,11 +24,15 @@
         <item name="android:paddingStart">18dp</item>
         <item name="android:paddingEnd">18dp</item>
         <item name="android:stateListAnimator">@null</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
     </style>
     <style name="Dialogo" parent="Theme.AppCompat.Dialog.Alert">
         <item name="colorAccent">@color/acento</item>
         <item name="android:background">@color/superficie</item>
         <item name="android:textColorPrimary">@color/texto</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
         <!-- Ventanas de opciones (Ajustes, opciones de canal...): la opción marcada se ve en azul -->
         <item name="android:listViewStyle">@style/ListaDialogo</item>
         <item name="alertDialogStyle">@style/EstiloAlerta</item>
@@ -52,6 +59,8 @@
         <item name="android:paddingStart">18dp</item>
         <item name="android:paddingEnd">18dp</item>
         <item name="android:layout_marginStart">6dp</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
     </style>
     <style name="Titulo">
         <item name="android:textColor">@color/texto</item>
