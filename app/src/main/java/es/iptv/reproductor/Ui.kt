@@ -99,7 +99,7 @@ object Ui {
      * Carteles como en Apple TV: esquinas redondeadas, y con el foco crecen con un pequeño rebote y se marcan
      * con un borde redondeado (sin sombra: con el tema claro se veía como un recuadro gris).
      */
-    fun animarCartel(zona: View, cartel: View, escala: Float = 1.1f) {
+    fun animarCartel(zona: View, cartel: View, escala: Float = 1.08f) {
         cartel.clipToOutline = true
         zona.outlineProvider = null
         // Sin el recuadro gris que Android pone por defecto al enfocar (tapaba las esquinas redondeadas).

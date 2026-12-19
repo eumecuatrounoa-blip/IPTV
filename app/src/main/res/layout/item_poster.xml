@@ -4,9 +4,9 @@
     android:layout_height="wrap_content"
     android:clipChildren="false"
     android:paddingStart="5dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="5dp"
-    android:paddingBottom="10dp">
+    android:paddingTop="14dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="14dp">
 
     <LinearLayout
         android:id="@+id/zona"
@@ -19,7 +19,7 @@
         android:orientation="vertical"
         android:padding="3dp">
 
-        <FrameLayout
+        <es.iptv.reproductor.Redondeado
             android:id="@+id/cartel"
             android:layout_width="118dp"
             android:layout_height="177dp"
@@ -71,7 +71,7 @@
                 android:max="1000"
                 android:progressDrawable="@drawable/progreso_rojo"
                 android:visibility="gone" />
-        </FrameLayout>
+        </es.iptv.reproductor.Redondeado>
 
         <TextView
             android:id="@+id/titulo"
