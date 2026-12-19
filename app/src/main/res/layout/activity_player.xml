@@ -61,6 +61,7 @@
         android:visibility="gone">
 
         <FrameLayout
+        android:id="@+id/b_logo_caja"
         android:layout_width="120dp"
         android:layout_height="72dp"
         android:background="@drawable/logo_cristal">
@@ -104,7 +105,8 @@
                     android:shadowDy="1"
                     android:shadowRadius="3"
                     android:id="@+id/b_canal"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
@@ -125,6 +127,8 @@
                     android:paddingEnd="7dp"
                     android:paddingBottom="2dp"
                     android:text="EN DIRECTO"
+                    android:maxLines="1"
+                    android:singleLine="true"
                     android:textColor="#FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />

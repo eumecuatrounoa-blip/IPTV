@@ -118,8 +118,9 @@ class PlayerActivity : AppCompatActivity() {
         bBarra = findViewById(R.id.b_barra)
         bSiguiente = findViewById(R.id.b_siguiente)
         panel = findViewById(R.id.panel)
+        if (Ui.esTactil(this)) compactarBanner()
         (barra.parent as View).addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val ancho = maxOf((v.width * 0.72f).toInt(), dp(340)).coerceAtMost(v.width - dp(32))
+            val ancho = maxOf((v.width * (if (Ui.esTactil(this)) 0.62f else 0.72f)).toInt(), dp(320)).coerceAtMost(v.width - dp(24))
             if (ancho > 0 && barra.layoutParams.width != ancho) barra.post { barra.layoutParams = barra.layoutParams.apply { width = ancho } }
         }
         pLista = findViewById(R.id.p_lista)
@@ -396,6 +397,26 @@ class PlayerActivity : AppCompatActivity() {
         mostrarRotulo("Canal  $numero _", 2500)
         reloj.removeCallbacks(irANumero)
         reloj.postDelayed(irANumero, 1500)
+    }
+
+    /** En el móvil, el banner con tamaños de móvil (los del diseño son para verlo de lejos en la tele). */
+    private fun compactarBanner() {
+        barra.setPadding(dp(16), dp(12), dp(16), dp(12))
+        (barra.layoutParams as android.widget.FrameLayout.LayoutParams).setMargins(dp(12), dp(12), dp(12), dp(12))
+        findViewById<View>(R.id.b_logo_caja).layoutParams.apply { width = dp(76); height = dp(46) }
+        bCanal.textSize = 16f
+        bPrograma.textSize = 14f
+        bInicio.textSize = 12f
+        bFin.textSize = 12f
+        bSiguiente.textSize = 12f
+        ((bCanal.parent as View).parent as View).let { (it.layoutParams as android.widget.LinearLayout.LayoutParams).marginStart = dp(12) }
+        listOf(R.id.b_canales, R.id.b_guia).forEach { id ->
+            findViewById<Button>(id).apply {
+                textSize = 13f
+                minHeight = dp(34); minimumHeight = dp(34)
+                setPadding(dp(12), 0, dp(12), 0)
+            }
+        }
     }
 
     private var reconectando = false
