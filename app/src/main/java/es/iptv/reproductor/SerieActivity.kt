@@ -180,7 +180,7 @@ class EpisodioAdapter(private val alPulsar: (Item) -> Unit) : RecyclerView.Adapt
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val e = items[position]
-        h.titulo.text = e.num + ".  " + e.titulo.ifEmpty { e.nombre }
+        h.titulo.text = e.num + ".  " + Logos.titulo(e.titulo.ifEmpty { e.nombre })
         h.duracion.text = e.dur
         h.desc.text = e.desc
         h.desc.visibility = if (e.desc.isBlank()) View.GONE else View.VISIBLE

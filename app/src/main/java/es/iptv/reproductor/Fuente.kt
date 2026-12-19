@@ -240,7 +240,7 @@ object Fuente {
     /** "Mi serie - S01E03 - El viaje" -> "El viaje". Si no queda nada, "Episodio 3". */
     private fun limpiarTitulo(t: String, n: String): String {
         val sinCodigo = t.replace(Regex("(?i).*?s\\d{1,2}\\s*e\\d{1,3}\\s*[-–:]?\\s*"), "").trim()
-        val r = if (sinCodigo.isNotEmpty() && sinCodigo != t) sinCodigo else t.trim()
+        val r = Logos.titulo(if (sinCodigo.isNotEmpty() && sinCodigo != t) sinCodigo else t.trim())
         return if (r.isEmpty() || r == "null") "Episodio $n" else r
     }
 
