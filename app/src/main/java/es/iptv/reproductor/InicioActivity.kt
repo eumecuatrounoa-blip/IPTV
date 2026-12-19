@@ -165,7 +165,7 @@ class InicioActivity : AppCompatActivity() {
                 conTodo { Idioma.ocultarNoCastellano(this, lista) { repintar() } }
             },
             OpcionAjuste("Canales y grupos visibles", "Elige qué aparece en cada sección", R.drawable.ic_a_visibles) { organizar() },
-            OpcionAjuste("Optimizar canales", "Deja la versión más estable de cada canal", R.drawable.ic_a_optimizar) {
+            OpcionAjuste("Optimizar y ordenar canales", "Ordena como Movistar Plus+ y deja la versión más estable de cada canal", R.drawable.ic_a_optimizar) {
                 avisoConexiones { Carga.asegurar(this, lista, "tv") { Comprobador.elegirEstables(this, lista) { repintar() } } }
             },
             OpcionAjuste("Recargar lista", "Descarga de nuevo canales, películas y series", R.drawable.ic_a_recargar) {
@@ -191,7 +191,7 @@ class InicioActivity : AppCompatActivity() {
     /** La búsqueda abre conexiones de prueba: si la lista se está viendo en otro aparato, el servidor podría cortarla. */
     private fun avisoConexiones(seguir: () -> Unit) {
         androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Buscar versión más estable")
+            .setTitle("Optimizar y ordenar canales")
             .setMessage("Se prueban los canales de uno en uno. Si estás viendo esta lista en otro aparato, para la emisión antes: el servidor podría cortarla al ver varias conexiones.")
             .setPositiveButton("Empezar") { _, _ -> seguir() }
             .setNegativeButton("Cancelar", null).show()
