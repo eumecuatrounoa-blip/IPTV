@@ -363,14 +363,14 @@ final class ControlReproductor: ObservableObject {
     struct Pista: Identifiable { let id: Int32; let nombre: String }
 
     func pistasAudio() -> [Pista] {
-        let n = (player.audioTrackNames as? [Any] ?? []).map { "\($0)" }
-        let i = (player.audioTrackIndexes as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.int32Value }
+        let n = player.audioTrackNames.map { "\($0)" }
+        let i = player.audioTrackIndexes.compactMap { ($0 as? NSNumber)?.int32Value }
         return zip(i, n).map { Pista(id: $0.0, nombre: $0.1) }
     }
 
     func pistasSubtitulos() -> [Pista] {
-        let n = (player.videoSubTitlesNames as? [Any] ?? []).map { "\($0)" }
-        let i = (player.videoSubTitlesIndexes as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.int32Value }
+        let n = player.videoSubTitlesNames.map { "\($0)" }
+        let i = player.videoSubTitlesIndexes.compactMap { ($0 as? NSNumber)?.int32Value }
         return zip(i, n).map { Pista(id: $0.0, nombre: $0.1) }
     }
 

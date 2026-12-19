@@ -185,12 +185,14 @@ enum Texto {
         return String(s[r])
     }
 
-    static func hora(_ d: Date) -> String {
+    private static let formatoHora: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "es_ES")
         f.dateFormat = "HH:mm"
-        return f.string(from: d)
-    }
+        return f
+    }()
+
+    static func hora(_ d: Date) -> String { formatoHora.string(from: d) }
 
     static func duracion(_ seg: Double) -> String {
         guard seg.isFinite, seg > 0 else { return "0:00" }

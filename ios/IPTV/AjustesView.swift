@@ -165,6 +165,7 @@ struct OcultarView: View {
         let _ = estado.version
         let l = estado.lista
         let og = l.map { Almacen.ocultos($0.id, sec, "g") } ?? []
+        let cuenta = Dictionary(grouping: estado.items(sec), by: { $0.grupoId }).mapValues { $0.count }
         List {
             Section {
                 Picker("Sección", selection: $sec) {
@@ -184,7 +185,7 @@ struct OcultarView: View {
                         NavigationLink { OcultarGrupoView(sec: sec, grupo: g) } label: {
                             VStack(alignment: .leading) {
                                 Text(g.nombre)
-                                Text(Secciones.unidades(sec, estado.items(sec).lazy.filter { $0.grupoId == g.id }.count)).font(.caption).foregroundColor(.secondary)
+                                Text(Secciones.unidades(sec, cuenta[g.id] ?? 0)).font(.caption).foregroundColor(.secondary)
                             }
                         }
                         Toggle("", isOn: Binding(get: { !og.contains(g.id) },

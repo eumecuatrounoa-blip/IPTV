@@ -70,8 +70,12 @@ actor Guia {
             if Task.isCancelled { return [] }
         }
         cortas[clave] = (Date(), ps)
-        Guia.cerrojo.lock(); Guia.rapidas[clave] = ps; Guia.cerrojo.unlock()
+        Guia.guardarRapida(clave, ps)
         return ps
+    }
+
+    private static func guardarRapida(_ clave: String, _ ps: [Programa]) {
+        cerrojo.lock(); rapidas[clave] = ps; cerrojo.unlock()
     }
 
     private func delXml(_ l: Lista, _ item: Item) async -> [Programa] {
@@ -88,7 +92,7 @@ actor Guia {
         if !item.epg.isEmpty, programas[item.epg] != nil { clave = item.epg }
         else { clave = alias[Texto.normalizar(item.epg)] ?? alias[Texto.normalizar(item.nombre)] }
         let ps = clave.flatMap { programas[$0] } ?? []
-        Guia.cerrojo.lock(); Guia.rapidas["\(l.id)|\(item.id)"] = ps; Guia.cerrojo.unlock()
+        Guia.guardarRapida("\(l.id)|\(item.id)", ps)
         return ps
     }
 

@@ -95,7 +95,8 @@ enum Fuente {
     }
 
     static func descargar(_ l: Lista, _ sec: String) async throws -> Contenido {
-        l.tipo == "m3u" ? try await m3u(l) : try await xtream(l, sec)
+        if l.tipo == "m3u" { return try await m3u(l) }
+        return try await xtream(l, sec)
     }
 
     private static func infoUsuario(_ l: Lista) async throws -> [String: Any] {
