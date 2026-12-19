@@ -12,5 +12,5 @@
     android:minHeight="56dp"
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
-    android:textColor="@color/texto"
+    android:textColor="@color/texto_opcion"
     android:textSize="17sp" />

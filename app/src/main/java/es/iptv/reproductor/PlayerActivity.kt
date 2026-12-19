@@ -92,6 +92,8 @@ class PlayerActivity : AppCompatActivity() {
     private var posicion = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // El reproductor siempre en oscuro, aunque la app use el tema claro.
+        delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
         super.onCreate(savedInstanceState)
         lista = Almacen.lista(this, Datos.listaId) ?: run { finish(); return }
         if (Datos.reproduccion.isEmpty()) { finish(); return }

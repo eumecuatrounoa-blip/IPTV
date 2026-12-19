@@ -30,7 +30,7 @@ class AjustesFragment : Fragment() {
         })
         caja.addView(TextView(c).apply {
             text = act.nombreLista() + " · Versión 1." + BuildConfig.VERSION_CODE
-            setTextColor(0xFF98989F.toInt())
+            setTextColor(androidx.core.content.ContextCompat.getColor(c, R.color.suave))
             textSize = 14f
             setPadding(0, c.dp(4), 0, 0)
         })
@@ -38,7 +38,7 @@ class AjustesFragment : Fragment() {
         act.opcionesAjustes().forEach { (seccion, opciones) ->
             caja.addView(TextView(c).apply {
                 text = seccion
-                setTextColor(0xFF98989F.toInt())
+                setTextColor(androidx.core.content.ContextCompat.getColor(c, R.color.suave))
                 textSize = 14f
                 setPadding(c.dp(14), c.dp(22), 0, c.dp(8))
             })

@@ -21,7 +21,9 @@ class GruposActivity : AppCompatActivity() {
     private var editando = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Tema.aplicar(this)
         super.onCreate(savedInstanceState)
+        Tema.barras(this)
         lista = Almacen.lista(this, intent.getStringExtra("lista")) ?: run { finish(); return }
         sec = intent.getStringExtra("seccion") ?: "tv"
         editando = intent.getBooleanExtra("editar", false)

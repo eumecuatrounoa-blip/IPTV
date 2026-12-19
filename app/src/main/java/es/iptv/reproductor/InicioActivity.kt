@@ -53,7 +53,9 @@ class InicioActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Tema.aplicar(this)
         super.onCreate(savedInstanceState)
+        Tema.barras(this)
         lista = Almacen.lista(this, intent.getStringExtra("lista")) ?: run { finish(); return }
         setContentView(R.layout.activity_inicio)
         Almacen.guardarUltimaLista(this, lista.id)
@@ -181,6 +183,7 @@ class InicioActivity : AppCompatActivity() {
             OpcionAjuste("Importar copia de seguridad", "Restaura una copia guardada", R.drawable.ic_a_importar) { recuperarCopia() },
         )
         val app = listOf(
+            OpcionAjuste("Apariencia", "Tema " + Tema.nombre(this).lowercase(), R.drawable.ic_a_apariencia) { Tema.elegir(this) },
             OpcionAjuste("Buscar actualizaciones", "Versión instalada: 1." + BuildConfig.VERSION_CODE, R.drawable.ic_a_actualizar) {
                 Actualizador.comprobar(this, avisarSiNoHay = true)
             },

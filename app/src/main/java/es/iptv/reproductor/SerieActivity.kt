@@ -34,7 +34,9 @@ class SerieActivity : AppCompatActivity() {
     private var reanudarAlCargar = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Tema.aplicar(this)
         super.onCreate(savedInstanceState)
+        Tema.barras(this)
         lista = Almacen.lista(this, intent.getStringExtra("lista")) ?: run { finish(); return }
         serieId = intent.getStringExtra("serie") ?: run { finish(); return }
         setContentView(R.layout.activity_serie)

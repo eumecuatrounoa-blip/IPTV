@@ -22,7 +22,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var vacio: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Tema.aplicar(this)
         super.onCreate(savedInstanceState)
+        Tema.barras(this)
         setContentView(R.layout.activity_listas)
         vacio = findViewById(R.id.vacio)
         adaptador = FilaAdapter({ _, f -> abrir(f.id) }, { f -> opciones(f.id) })
